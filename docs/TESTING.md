@@ -44,7 +44,17 @@ Use Node's test runner for pure server rules and Supertest against the real Expr
 
 | Phase | Evidence status |
 | --- | --- |
-| P1 environment | Observed results are listed above. The Git baseline and document validation are recorded below after inspection. |
+| P1 repository and design | Verified December 10, 2026 against design baseline `eb24f55`. Results appear below. |
 | P2–P5 implementation | Runtime suite, database operations, lint, dependency audit, production build, browser checks, screenshots, and CI are pending. There is no application test result yet. |
+
+**Phase 1 checks executed**
+
+- A Python inspection of the repository found all 10 expected files. All 28 local Markdown link occurrences resolved. All 17 tables had consistent column counts across 8 Markdown files.
+- The same inspection checked the 7 rubric percentages against the supplied weights (total 100%), all 13 Phase 1 items, 18 delivery rows, and 10 test IDs. It checked 14 method/path/access combinations, the 5 lifecycle states, the 4 forward edges and the terminal rule against the design.
+- Eleven `git check-ignore --no-index` probes confirmed that local environment files, representative build/test outputs and private-key filenames are ignored. The example environment file was trackable with blank secret values. A pattern scan of all 10 files found no matching private-key headers, credential-bearing MongoDB URIs, or common GitHub/OpenAI token formats.
+- `git diff --cached --check` passed before the design commit. `git fsck --full` passed afterward. A separate local `git clone --local --no-hardlinks` reproduced the commit and all 10 tracked files byte-for-byte with a clean worktree. The deliverable repository had zero remotes.
+- A timezone-aware date check confirmed the Sunday deadline and 60-minute buffer between the planned submission and cutoff.
+
+These checks validate the planning artifact. Runtime authorization, database atomicity, and metric correctness still require the tests above.
 
 For each future run record the date, commit, command, environment, pass/fail/skip counts, relevant fixes, retest evidence and remaining limitations. Before submission, repeat the documented installation as a new reviewer would.
