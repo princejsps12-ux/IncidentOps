@@ -1,0 +1,13 @@
+services:
+  mongo:
+    image: mongo:8.0@sha256:c64925bc6136f6046740ea268a9d0e6a989121bbc4bb788c944520005c368fb6
+    command: ["mongod", "--replSet", "incidentops", "--port", "27187", "--bind_ip_all"]
+    ports: ["127.0.0.1:27187:27187"]
+    volumes: ["incidentops-db:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27187", "--quiet", "--eval", "try { if (!db.hello().setName) rs.initiate({_id:'incidentops',members:[{_id:0,host:'localhost:27187'}]}); } catch(e) { if(e.code!==23) throw e; } quit(db.hello().isWritablePrimary ? 0 : 1)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+volumes:
+  incidentops-db:

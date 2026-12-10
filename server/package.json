@@ -1,0 +1,1 @@
+{"name":"@incidentops/server","private":true,"type":"module","dependencies":{"argon2":"0.44.0","connect-mongo":"6.0.0","express":"5.3.0","express-rate-limit":"8.7.6","express-session":"1.19.0","helmet":"8.3.1","mongoose":"9.13.4","zod":"4.6.7"},"devDependencies":{"supertest":"7.3.2"}}
