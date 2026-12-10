@@ -1,6 +1,6 @@
 # IncidentOps
 
-IncidentOps is a single-team incident management API for reporting, assigning, investigating and resolving service disruptions. Administrators maintain the service catalog. Engineers and administrators share the incident queue. The backend is implemented and tested. The React/Vite workspace is reserved for the frontend phase.
+IncidentOps is a single-team React and Express application for reporting, assigning, investigating and resolving service disruptions. Administrators maintain the service catalog. Engineers and administrators share the incident queue. The overview shows service recovery metrics, the queue supports filtering and sorting, and incident detail keeps an attributable timeline of every write.
 
 ## Run locally
 
@@ -9,9 +9,19 @@ Use Node 24, npm 11 and Docker with Compose. From the repository root:
 1. Run `docker compose up -d --wait` and `npm ci`.
 2. Copy `.env.example` to `.env`. Set a random session secret of at least 32 characters and separate private demo passwords of at least 16 characters. Keep the file private.
 3. Run `npm run seed` and `npm start`. The API listens on 127.0.0.1:3000 under `/api/v1`. Demo logins are `admin@incidentops.example`, `sam@incidentops.example` and `nia@incidentops.example`. The engineers use the engineer demo password. Rerunning the seed preserves existing users and reports.
-4. Start with `GET /api/v1/auth/session`. Keep the cookie and send the returned CSRF token and configured Origin when signing in. Use the rotated cookie and token for subsequent writes. See the [API contract](docs/API.md).
-5. Run `npm test`, `npm run lint` and `npm run format:check`. Tests create a uniquely named disposable database on the local replica set. To stop the database while retaining demo data, run `docker compose stop`.
+4. In another terminal, run `npm run dev` and open **http://localhost:5173**. Sign in with the configured demo account. Administrators see **Manage services** and engineers see the read-only **Service catalog**. For a single-process preview, run `npm run build`, set `APP_ORIGIN=http://localhost:3000`, restart the API, and open localhost:3000.
+5. Run `npm test`, `npm run lint`, `npm run format:check`, and `npm run build`. Install Chromium via `npx playwright install chromium`, then run `npm run test:browser`. The tests use separate disposable databases and private synthetic logins. To stop the database while retaining demo data, run `docker compose stop`.
+
+## Screenshots
+
+[Desktop overview](docs/screenshots/overview-desktop.png) · [Mobile overview](docs/screenshots/overview-mobile.png)
+
+## Session configuration
+
+Local demo passwords must be 16–256 characters. The seed CLI accepts only the supplied local replica-set URI and refuses production. Production login rejects accounts in the reserved demo email domain. Provision individual accounts separately for any future hosted use.
+
+Production cookies require HTTPS. For TLS termination set `TRUSTED_PROXY_IP` to the single immediate proxy IP, and `APP_ORIGIN` to the public HTTPS origin. The proxy must overwrite forwarded headers and be the only ingress from its trusted address. An empty proxy setting trusts no forwarded headers.
 
 ## Scope and evidence
 
-The [test ledger](docs/TESTING.md) covers the HTTP workflows, transaction retry and rollback evidence. The [assessment matrix](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md), [CodeZero evidence](docs/CODEZERO-LOG.md), and [roadmap](docs/ROADMAP.md) track delivery. This local development setup uses a loopback-only MongoDB port and assumes a trusted machine. Production hosting, browser workflows, screenshots and public submission remain later work.
+The [test ledger](docs/TESTING.md) covers the HTTP workflows, transaction retry and rollback evidence. The [assessment matrix](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md), [CodeZero evidence](docs/CODEZERO-LOG.md), and [roadmap](docs/ROADMAP.md) track delivery. This local development setup uses a loopback-only MongoDB port and assumes a trusted machine. Release CI, cross-browser QA and public submission remain later work.

@@ -19,6 +19,10 @@ One engineering team shares a queue. An administrator maintains a small service 
 
 R01–R09 and R11–R14 have backend implementation in `server/src` and automated evidence in `server/test/backend.test.js`. The tests cover persisted authentication and roles, service writes, history, both write races, idempotency conflicts, query parameters, metrics and seed reruns. R01 and R10 still need the browser UI. R12 and R15 have local dependency and quality checks. CI, browser tests, release evidence and public delivery remain pending. The matrix below preserves Phase 1 design status.
 
+## Frontend checkpoint evidence
+
+R01–R11 now have a working browser interface. The [browser suite](../e2e/workspace.spec.js) verifies the report-to-resolution journey and checks the dashboard against seeded MongoDB records. R12–R15 have local regression, build and lint evidence in the [test ledger](TESTING.md). R16 remains at two genuine extension activities. The three reserved activities, release CI and public repository handoff remain open.
+
 ## Assessment rubric
 
 | Evaluation criterion | Weight | Evidence to present for evaluation |

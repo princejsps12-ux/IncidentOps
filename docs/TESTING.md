@@ -70,3 +70,12 @@ These checks validate the planning artifact. The checkpoint fixture verifies dat
 For each future run record the date, commit, command, environment, pass/fail/skip counts, relevant fixes, retest evidence and remaining limitations. Before submission, repeat the documented installation as a new reviewer would.
 
 **Clean checkout.** A separate local clone of commit `20bb2cb` had no copied dependencies or environment file. In that clone, `npm ci`, `npm run lint`, `npm run format:check`, `npm test` and `npm audit` all succeeded. Ten tests passed with zero failures and skips. The audit reported zero known vulnerabilities. npm reported install-script policy warnings for argon2 and fsevents. Password hashing and verification worked on the tested Apple Silicon host.
+
+
+## Frontend checkpoint · December 11, 2026
+
+The backend regression suite covers secure cookies with trusted and untrusted immediate peers, required model fields and terminal invariants, unsupported JSON charsets, unknown query keys, password boundaries and production demo denial. The full suite passed 15/15 against the local replica set.
+
+Playwright launched Chromium against the Vite production build served by Express with an isolated real MongoDB database. Four browser tests exercised both roles, catalog creation, incident creation and assignment, stale-draft review with two authenticated sessions, all forward transitions, recovery evidence after reload, filtered pagination, metrics, logout, expiry and CSRF rotation. The desktop viewport was 1440×1000 and mobile was 390×844. The screenshots in the README are from the seeded browser run. The Vite development proxy was also checked with a live local sign-in.
+
+Initial verification exposed a missing session-store driver dependency and a combined search/filter issue. The driver is explicitly pinned, and applying a filter now carries the current search text. Mobile inspection led to a stacked incident-row layout. Final lint, formatting and production build passed. Vite emitted module-directive warnings for dependencies containing "use client". Chromium coverage is complete for this checkpoint. Safari, Firefox, release CI and production proxy deployment are unverified.
