@@ -33,13 +33,25 @@ export const Incident = model(
   'Incident',
   {
     reporterId: ref('User'),
-    assigneeId: { ...ref('User', false), default: null },
+    assigneeId: {
+      ...ref('User', false),
+      default: null,
+      required: function () {
+        return this.status !== 'open'
+      },
+    },
     serviceId: ref('Service'),
     reportKey: { type: String, required: true },
     fingerprint: { type: String, required: true },
     title: { type: String, required: true },
     description: { type: String, required: true },
-    severityRank: { type: Number, min: 1, max: 4, required: true },
+    severityRank: {
+      type: Number,
+      min: 1,
+      max: 4,
+      validate: Number.isInteger,
+      required: true,
+    },
     status: { type: String, enum: states, required: true },
     version: revision,
     createdAt: { type: Date, required: true },

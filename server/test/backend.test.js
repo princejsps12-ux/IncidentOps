@@ -388,6 +388,7 @@ test('model validation rejects invalid revisions, event fields and terminal time
     { version: 1.5 },
     { createdAt: null },
     { resolvedAt: null },
+    { assigneeId: null },
     { status: 'open' },
     { updatedAt: new Date(0) },
   ])
@@ -406,4 +407,25 @@ test('demo password policy rejects oversized and short credentials before seedin
       .write('post', '/auth/login', { email: admin.user.email, password })
       .expect(422)
   }
+})
+test('local synthetic credentials cannot establish a production session', async () => {
+  const secure = application({
+    secret,
+    origin: 'https://ops.example',
+    production: true,
+    trustedProxyIp: '127.0.0.1',
+  })
+  const bootstrap = await request(secure)
+    .get(prefix + '/auth/session')
+    .set('X-Forwarded-Proto', 'https')
+    .expect(200)
+  const cookie = bootstrap.headers['set-cookie'][0].split(';')[0]
+  await request(secure)
+    .post(prefix + '/auth/login')
+    .set('X-Forwarded-Proto', 'https')
+    .set('Cookie', cookie)
+    .set('Origin', 'https://ops.example')
+    .set('X-CSRF-Token', bootstrap.body.data.csrfToken)
+    .send({ email: engineer.user.email, password: passwords.engineer })
+    .expect(401)
 })
