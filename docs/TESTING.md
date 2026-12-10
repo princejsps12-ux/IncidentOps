@@ -68,3 +68,5 @@ Ten tests passed, zero failed or skipped. In both deterministic races a test-onl
 These checks validate the planning artifact. The checkpoint fixture verifies database behavior. The application still needs integrated authorization, write-path and dashboard tests.
 
 For each future run record the date, commit, command, environment, pass/fail/skip counts, relevant fixes, retest evidence and remaining limitations. Before submission, repeat the documented installation as a new reviewer would.
+
+**Clean checkout.** A separate local clone of commit `20bb2cb` had no copied dependencies or environment file. In that clone, `npm ci`, `npm run lint`, `npm run format:check`, `npm test` and `npm audit` all succeeded. Ten tests passed with zero failures and skips. The audit reported zero known vulnerabilities. npm reported install-script policy warnings for argon2 and fsevents. Password hashing and verification worked on the tested Apple Silicon host.
