@@ -1,0 +1,50 @@
+# Verification and test strategy
+
+## Phase 1 environment observations
+
+Inspected locally on December 10, 2026, starting at 3:25 PM IST. These observations establish planning prerequisites. Application behavior will be evaluated in P2–P5.
+
+| Check | Observed result |
+| --- | --- |
+| OS and package manager | `sw_vers` and `uname -m` reported macOS 27.2.1, arm64. `brew --version` reported 7.0.20. |
+| Node and npm | `node --version` reported v24.22.0. `npm --version` reported 11.19.1. |
+| Git | Git 2.54.0. Both `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` resolved. Identity values were omitted from this report. |
+| GitHub CLI | gh 2.104.0. The restricted shell could not reach the API. An approved read-only `gh api user --silent` returned exit 0. |
+| VS Code and extensions | Application metadata reported VS Code 1.150.0. Installed manifests reported Frigga CodeZero 2.3.0, ESLint 3.0.34, Prettier 12.4.0, Thunder Client 3.2.7, and MongoDB for VS Code 1.18.4. |
+| Codex | `codex --version` reported 0.175.0. `codex login status` reported a ChatGPT login. The CLI also reported a sandbox warning while trying to create PATH aliases. |
+| Database tooling | Neither `mongod` nor `mongosh` was on PATH. The Docker 29.10.1 client was present. `docker info` could not reach a daemon from this shell. Atlas provisioning is pending according to the candidate. |
+| CodeZero connectivity | Prince reports a previously verified authenticated connection to Codex. The extension manifest was inspected here. A fresh interactive session belongs to checkpoint 1. |
+
+## Test catalog
+
+Use Node's test runner for pure server rules and Supertest against the real Express app for HTTP integration. Exercise Mongoose with a transaction-capable MongoDB replica set. Run Playwright against the built client served by Express for the critical end-to-end flows. A browser request stub is appropriate for transient feedback-state tests. Persistence, authentication, and lifecycle acceptance require the real backend.
+
+| ID | Level and concern | Concrete checks and expected outcome |
+| --- | --- | --- |
+| T01 | Toolchain, configuration and build | Clean install from the committed lockfile. Verify ESLint, Prettier check, Vite production build and direct navigation to a nested React route. Missing required configuration fails startup without revealing secrets. |
+| T02 | Sessions and CSRF, HTTP integration | Bootstrap anonymous session, log in with its token, verify rotation, reload current user, log out and reject old session. Check expired sessions, missing token, mismatched origin, role boundaries, identical login errors, 429 and production cookie/header settings. |
+| T03 | Lifecycle and field validation, unit | Table-test all 25 pairs among the five statuses. Four forward edges are legal with all prerequisites. Check missing assignee/note, invalid references at the service boundary, whitespace and length limits, nullable assignment in Open, immutable Resolved state and repeat transitions. |
+| T04 | MongoDB consistency and API contract | Verify create adds version 1 and event 1, edit and reassignment include before/after values, and each transition appends exactly one event. Submit two writes at the same revision. Expect one success, one 409 and one new event. Force the event insert to fail inside the transaction using a test-only stub at the insert boundary. Read both collections after abort. Retry creation with the same report key and confirm one incident, one creation event. |
+| T05 | Service catalog, role enforcement and errors | Admin creates and renames, references survive rename, stale version conflicts, duplicate key conflicts, engineer write receives 403, anonymous read receives 401, and both roles can list. Check malformed IDs, unknown fields, wrong types, excessive bodies and unknown resource handling. |
+| T06 | Queue and activity retrieval | Seed tied update times and all four severities. Combine search with status, service and assignee. Check unassigned, Critical-first sort, empty results, out-of-range pages, invalid enum/page size, and two adjacent pages without duplicate IDs on a fixed fixture. Verify history order and page counts. |
+| T07 | Metrics, unit and database aggregation | Three reports: one unresolved, one resolved after 15 minutes, one after 45. Expect active 1, resolved 2, mean 30 minutes. Remove both resolved records in an isolated fixture and expect a null mean. Check all bucket counts and boundaries against the fixture, including valid zero-duration resolution. |
+| T08 | Browser workflows and accessibility | Admin creates a service, engineer reports an incident for it, assigns an engineer, advances to Resolved and sees the event history and updated metrics after refresh. Try service management as an engineer. Use a second context to produce a stale edit and recover the draft. Exercise empty/error/success states, keyboard-only forms, labels, visible focus and text status. Check at 390px and 1280px, plus a throttled request for loading feedback. |
+| T09 | Data setup and Atlas smoke | Seed two roles, multiple engineers, multiple services, and all statuses/severities. Use stable seed identifiers and insert missing fixtures transactionally. Rerun seed, preserve an edited record and compare counts. Inspect indexes, run one create/transition/read on Atlas, restart the API and read back the record and its events. Record index names and redacted outcomes. |
+| T10 | Release and dependency verification | Run full and production dependency audits against the lockfile, review findings and record dispositions. Check tracked files and history for credentials. Verify CI from a clean checkout, public URL, README steps, screenshots/demo, known limitations and all five actual CodeZero entries. |
+
+## Isolation and execution order
+
+1. Unit tests use deterministic timestamps, fixtures for both roles and all enumerated values. Generate test-only passwords and session secrets at runtime.
+2. Integration tests use a unique disposable database per run on a replica set. Create indexes explicitly and verify readiness before sending requests. Set a clear test database name guard on teardown. Keep automated cleanup away from Atlas demo data.
+3. Run one real cross-collection transaction before the integration suite. Capture the first failure and its context if the Mongo binary, hostname or replica-set election prevents startup. A skipped database suite stays visible in the results.
+4. Keep browser acceptance data separate from unit/HTTP fixtures. Seed two independent accounts and a known starting queue so the browser can assert an exact metric change. Capture synthetic screenshots after the end-to-end flow succeeds.
+5. Once the workspace scripts exist, run clean install, lint/format checks, unit tests, replica-set API tests, build, and browser tests in CI. Record the local production build and Atlas smoke separately. CI should use an isolated database without Atlas credentials.
+
+## Results ledger
+
+| Phase | Evidence status |
+| --- | --- |
+| P1 environment | Observed results are listed above. The Git baseline and document validation are recorded below after inspection. |
+| P2–P5 implementation | Runtime suite, database operations, lint, dependency audit, production build, browser checks, screenshots, and CI are pending. There is no application test result yet. |
+
+For each future run record the date, commit, command, environment, pass/fail/skip counts, relevant fixes, retest evidence and remaining limitations. Before submission, repeat the documented installation as a new reviewer would.
