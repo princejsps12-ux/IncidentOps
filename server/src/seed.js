@@ -1,10 +1,18 @@
+import { passwordPolicy } from './inputs.js'
 import mongoose from 'mongoose'
 import argon2 from 'argon2'
 import { pathToFileURL } from 'node:url'
-import { User, Service, Incident, connect } from './models.js'
+import { User, Service, Incident, connect, localUri } from './models.js'
 import { report, mutate } from './incidents.js'
 import { states, severities } from './lifecycle.js'
 export async function seed(passwords) {
+  if (
+    process.env.NODE_ENV === 'production' ||
+    !['127.0.0.1', 'localhost', '::1'].includes(mongoose.connection.host)
+  )
+    throw Error('Local demo only')
+  passwordPolicy.parse(passwords.admin)
+  passwordPolicy.parse(passwords.engineer)
   const users = []
   for (const [role, name, local] of [
     ['admin', 'Avery Shah', 'admin'],
@@ -13,8 +21,6 @@ export async function seed(passwords) {
   ]) {
     const email = local + '@incidentops.example'
     const password = passwords[role]
-    if (!password || password.length < 16)
-      throw Error('Supply demo passwords of at least 16 characters')
     const passwordHash = await argon2.hash(password, { type: argon2.argon2id })
     users.push(
       await User.findOneAndUpdate(
@@ -89,7 +95,12 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   try {
-    await connect(process.env.MONGODB_URI)
+    if (
+      process.env.NODE_ENV === 'production' ||
+      (process.env.MONGODB_URI && process.env.MONGODB_URI !== localUri)
+    )
+      throw Error('Local demo only')
+    await connect(localUri)
     await seed({
       admin: process.env.DEMO_ADMIN_PASSWORD,
       engineer: process.env.DEMO_ENGINEER_PASSWORD,

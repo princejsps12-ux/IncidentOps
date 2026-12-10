@@ -1,3 +1,4 @@
+import { isIP } from 'node:net'
 import express from 'express'
 import session from 'express-session'
 import MongoStore from 'connect-mongo'
@@ -38,6 +39,7 @@ export function application({
   secret,
   origin,
   production = false,
+  trustedProxyIp,
   afterRead,
   bootstrapMax = 60,
 }) {
@@ -50,6 +52,10 @@ export function application({
     client: mongoose.connection.getClient(),
     dbName: mongoose.connection.name,
   })
+  if (trustedProxyIp) {
+    if (!isIP(trustedProxyIp)) throw Error('Expected one proxy IP address')
+    app.set('trust proxy', trustedProxyIp)
+  }
   app.set('query parser', 'simple')
   app.disable('x-powered-by')
   app.use(helmet(), (req, res, next) => {
@@ -58,6 +64,15 @@ export function application({
     next()
   })
   app.use('/api/v1', api)
+  api.use((req, res, next) => {
+    const path = req.path.replace(/\/$/, '').toLowerCase()
+    const pagedRead =
+      ['GET', 'HEAD'].includes(req.method) &&
+      (path === '/incidents' || /^\/incidents\/[^/]+\/activity$/.test(path))
+    if (!pagedRead && Object.keys(req.query).length)
+      throw new Fault(400, 'UNKNOWN_QUERY')
+    next()
+  })
   api.get('/auth/session', limit(bootstrapMax))
   api.post('/auth/login', limit(15))
   api.use(
@@ -106,7 +121,11 @@ export function application({
     const user = await User.findOne({ email: body.email }).select(
       '+passwordHash',
     )
-    if (!user || !(await argon2.verify(user.passwordHash, body.password)))
+    if (
+      !user ||
+      (production && user.email.endsWith('@incidentops.example')) ||
+      !(await argon2.verify(user.passwordHash, body.password))
+    )
       throw new Fault(401, 'INVALID_CREDENTIALS')
     await promisify(req.session.regenerate.bind(req.session))()
     Object.assign(req.session, {
@@ -237,6 +256,11 @@ export function application({
     if (!(err instanceof Fault)) {
       if (err.type === 'entity.parse.failed')
         fault = new Fault(400, 'MALFORMED_JSON')
+      else if (
+        err.type === 'charset.unsupported' ||
+        err.type === 'encoding.unsupported'
+      )
+        fault = new Fault(415, 'UNSUPPORTED_ENCODING')
       else if (err.type === 'entity.too.large')
         fault = new Fault(413, 'BODY_TOO_LARGE')
       else if (err.code === 11000 && err.keyPattern?.key)

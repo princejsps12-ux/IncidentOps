@@ -6,6 +6,12 @@ const ref = (model, required = true) => ({
   ref: model,
   required,
 })
+const revision = {
+  type: Number,
+  min: 1,
+  validate: Number.isSafeInteger,
+  required: true,
+}
 function model(name, fields, indexes = []) {
   const schema = new Schema(fields, { versionKey: false, strict: 'throw' })
   for (const [keys, options] of indexes) schema.index(keys, options)
@@ -21,7 +27,7 @@ export const Service = model('Service', {
   key: { type: String, unique: true, required: true },
   name: { type: String, required: true },
   description: { type: String, default: '' },
-  version: { type: Number, default: 1 },
+  version: { ...revision, default: 1 },
 })
 export const Incident = model(
   'Incident',
@@ -35,10 +41,27 @@ export const Incident = model(
     description: { type: String, required: true },
     severityRank: { type: Number, min: 1, max: 4, required: true },
     status: { type: String, enum: states, required: true },
-    version: { type: Number, required: true },
-    createdAt: Date,
-    updatedAt: Date,
-    resolvedAt: { type: Date, default: null },
+    version: revision,
+    createdAt: { type: Date, required: true },
+    updatedAt: {
+      type: Date,
+      required: true,
+      validate: function (v) {
+        return v >= this.createdAt
+      },
+    },
+    resolvedAt: {
+      type: Date,
+      default: null,
+      required: function () {
+        return this.status === 'resolved'
+      },
+      validate: function (v) {
+        return this.status === 'resolved'
+          ? v >= this.createdAt && +v === +this.updatedAt
+          : v === null
+      },
+    },
   },
   [
     [{ reporterId: 1, reportKey: 1 }, { unique: true }],
@@ -57,10 +80,27 @@ export const Event = model(
       enum: ['created', 'edited', 'transitioned'],
       required: true,
     },
-    version: Number,
-    at: Date,
-    changes: Schema.Types.Mixed,
-    note: String,
+    version: revision,
+    at: { type: Date, required: true },
+    changes: {
+      type: Schema.Types.Mixed,
+      required: true,
+      validate: (v) =>
+        typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0,
+    },
+    note: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      required: function () {
+        return (
+          this.kind === 'transitioned' &&
+          ['identified', 'monitoring', 'resolved'].includes(
+            this.changes?.status?.after,
+          )
+        )
+      },
+    },
   },
   [[{ incidentId: 1, version: 1 }, { unique: true }]],
 )

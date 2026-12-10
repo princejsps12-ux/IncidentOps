@@ -37,9 +37,10 @@ export const rename = catalog
   .omit({ key: true })
   .partial()
   .extend({ expectedVersion: version })
+export const passwordPolicy = z.string().min(16).max(256)
 export const credentials = z.strictObject({
   email: z.email().max(254).toLowerCase(),
-  password: z.string().min(1).max(256),
+  password: passwordPolicy,
 })
 export const paging = z.strictObject({
   page: z.coerce.number().int().min(1).max(1000).default(1),

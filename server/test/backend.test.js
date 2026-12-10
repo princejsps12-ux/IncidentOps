@@ -357,3 +357,53 @@ test('assignment, validation precedence, ordering, pagination and logout', async
   await fresh.write('post', '/auth/logout').expect(204)
   await fresh.agent.get(prefix + '/services').expect(401)
 })
+test('secure cookies require TLS from the configured proxy peer', async () => {
+  const bootstrap = (trustedProxyIp) =>
+    request(application({ secret, origin, production: true, trustedProxyIp }))
+      .get(prefix + '/auth/session')
+      .set('X-Forwarded-Proto', 'https')
+  assert.match(
+    (await bootstrap('127.0.0.1')).headers['set-cookie'][0],
+    /; Secure/,
+  )
+  for (const peer of [undefined, '192.0.2.1'])
+    assert.equal((await bootstrap(peer)).headers['set-cookie'], undefined)
+  assert.throws(() =>
+    application({ secret, origin, trustedProxyIp: '0.0.0.0/0' }),
+  )
+})
+test('non-query endpoints and unsupported JSON charset return contract errors', async () => {
+  await engineer.agent.get(prefix + '/services?other=1').expect(400)
+  await engineer.agent.get(prefix + '/incidents?other=1').expect(400)
+  await request(app)
+    .post(prefix + '/auth/login')
+    .set('Content-Type', 'application/json; charset=latin1')
+    .send('{}')
+    .expect(415)
+})
+test('model validation rejects invalid revisions, event fields and terminal timestamps', async () => {
+  const record = (await Incident.findOne({ status: 'resolved' })).toObject()
+  for (const patch of [
+    { version: 0 },
+    { version: 1.5 },
+    { createdAt: null },
+    { resolvedAt: null },
+    { status: 'open' },
+    { updatedAt: new Date(0) },
+  ])
+    await assert.rejects(new Incident({ ...record, ...patch }).validate())
+  const invalid = new Event({ version: -1 })
+  await assert.rejects(invalid.validate(), (e) =>
+    ['at', 'changes', 'actorId', 'incidentId', 'version', 'kind'].every(
+      (field) => e.errors[field],
+    ),
+  )
+})
+test('demo password policy rejects oversized and short credentials before seeding', async () => {
+  for (const password of ['short', 'x'.repeat(257)]) {
+    await assert.rejects(seed({ ...passwords, engineer: password }))
+    await admin
+      .write('post', '/auth/login', { email: admin.user.email, password })
+      .expect(422)
+  }
+})

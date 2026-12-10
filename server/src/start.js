@@ -4,6 +4,7 @@ import { application } from './app.js'
 try {
   await connect(process.env.MONGODB_URI || localUri)
   const app = application({
+    trustedProxyIp: process.env.TRUSTED_PROXY_IP,
     secret: process.env.SESSION_SECRET,
     origin: process.env.APP_ORIGIN || 'http://localhost:5173',
     production: process.env.NODE_ENV === 'production',
