@@ -1,16 +1,23 @@
 # Frigga CodeZero evidence log
 
-**Completed extension activities: 0 of 5.** The installed extension manifest identifies `frigga.code0` version 2.3.0. Prince reports that the extension is authenticated and that its Codex connection was tested. Phase 1 preparation took place in standalone Codex. No development interaction through the extension has been recorded.
+**Completed extension activities: 1 of 5.**
 
-## Checkpoint 1 · architecture review · awaiting the candidate
+## Activity 1 · architecture review · December 10, 2026, approximately 3:41–3:43 PM IST
 
-Open this repository in VS Code. Open Frigga CodeZero, select the verified Codex connection, and provide the three named documents as context using the extension's available controls. Submit the draft below through CodeZero. If the extension cannot see a file, attach or paste the relevant section and record that in the entry.
+The signed-in Frigga CodeZero VS Code extension (`frigga.code0` 2.3.0) opened the chat **IncidentOps concurrency and design review** with IncidentOps as its working folder. The provider selector showed **Codex**, default model **GPT-6.2-Sol**, and the permission indicator read “asks first”. Workspace trust was granted to the IncidentOps checkout only. The extension completed its read-only review against baseline `fdf21e5`.
 
-**Proposed prompt, pending submission**
+**Actual prompt submitted**
 
 > Review docs/REQUIREMENTS.md, docs/ARCHITECTURE.md, and docs/API.md for IncidentOps, a single-team MERN incident manager. Trace one engineer moving a Monitoring incident to Resolved while a second engineer submits a stale edit. Identify where each operation should commit or fail, what must appear in the timeline and dashboard, and any gap in the proposed schemas or API. Also check the first-login CSRF flow and whether a replica-set test is feasible before December 13 at 10:40 AM IST. Give your three highest-priority findings, cite the relevant sections, and suggest one scope cut if needed. Review only. Leave the files unchanged.
 
-Compare the actual reply with the lifecycle table, the API's conflict contract, and tests T02, T03, T04 and T07. Record which findings you accept or decline and why. Code review, reasoning through an example, and executing a test are different kinds of evidence. Give each its actual description.
+| CodeZero contribution | Independent check and disposition |
+| --- | --- |
+| Require consistent terminal timestamps and a recovery event, including for seeded records. Give stale revisions precedence over the terminal-state error. | R06–R09 require history and reproducible metrics. The baseline lifecycle required a note, but the collection definitions allowed a null timestamp and optional note without specifying the seed invariant. Accepted. Updated ARCHITECTURE, API and tests T04/T09. |
+| Explicitly set the anonymous session cookie before login, then test the old and new tokens on the first authenticated write. | Compared the two auth routes with R02/R12 and T02. The baseline specified a token in JSON and cookie rotation at login but left the first cookie implicit. Accepted. Updated the HTTP contract and T02. This was a contract inspection. The HTTP test awaits implementation. |
+| Prove a two-collection commit and abort early, using a disposable replica set. CodeZero suggested MongoMemoryReplSet or a dedicated test URI. | Verified that the Docker daemon was reachable with permission. Used an isolated Docker replica set and independently ran the fixture in TESTING. This removes the local binary download from the critical path. Atlas and application integration remain separate checks. |
+| Keep a count table, mean and sample size, deferring trend charts if needed. | Confirmed R09 requires the metrics and the optional-scope table already defers trends. Retained that scope and the stale-write and rollback tests. |
+
+**Executed checks and outcome.** CodeZero reported a document review and tool availability checks. The independent verification used `git status --short --branch` to check the review left the baseline clean, `docker version` to confirm daemon access, and `mongosh` for the replica-set test. An initial shell assertion helper was unavailable after initiation. A separate hello command confirmed the primary. All three fixture checks passed, and the disposable container was stopped. The [test ledger](TESTING.md) preserves commands, results and limitations. The checkpoint commit contains the resulting docs and fixture. The December 12 target was requested by the candidate.
 
 ## Remaining checkpoints
 
@@ -36,5 +43,3 @@ Independent verification performed
 Commands/checks actually executed and their observed results
 Final outcome and any remaining issue
 ```
-
-There are no completed entries yet. The five proposed activities become evidence only after their corresponding interactions occur.

@@ -2,7 +2,7 @@
 
 IncidentOps helps an engineering team answer three questions during a service disruption. Which service is affected? Who is investigating? What changed before the service recovered?
 
-**Project status · December 10, 2026.** Phase 1 is ready for architecture review. This checkout contains the design, assessment matrix, test plan, and CodeZero review prompt. Application code, installation scripts, screenshots, and runtime results are scheduled in the [roadmap](docs/ROADMAP.md).
+**Project status · December 10, 2026.** Phase 1 is ready for architecture review. This checkout contains the design, assessment matrix, test plan, and verified CodeZero architecture review. Application code, installation scripts, screenshots, and runtime results are scheduled in the [roadmap](docs/ROADMAP.md).
 
 ## The first demonstration
 
@@ -18,7 +18,7 @@ A settlement worker stops processing payouts. An administrator adds the worker t
 
 ## Reviewing this checkout
 
-Open this directory in VS Code. Begin with the [scope and traceability matrix](docs/REQUIREMENTS.md), then read the [architecture](docs/ARCHITECTURE.md) and [HTTP contract](docs/API.md). The [testing plan](docs/TESTING.md) identifies the evidence for each workflow. The [CodeZero log](docs/CODEZERO-LOG.md) contains the first proposed review prompt.
+Open this directory in VS Code. Begin with the [scope and traceability matrix](docs/REQUIREMENTS.md), then read the [architecture](docs/ARCHITECTURE.md) and [HTTP contract](docs/API.md). The [testing plan](docs/TESTING.md) identifies the evidence for each workflow. The [CodeZero log](docs/CODEZERO-LOG.md) contains the first completed extension review and its verified findings.
 
 You can inspect the Phase 1 baseline locally with `git status --short --branch`, `git log --oneline`, and `git ls-files`. Reading the design requires only Git and a Markdown viewer.
 

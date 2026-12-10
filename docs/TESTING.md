@@ -22,14 +22,14 @@ Use Node's test runner for pure server rules and Supertest against the real Expr
 | ID | Level and concern | Concrete checks and expected outcome |
 | --- | --- | --- |
 | T01 | Toolchain, configuration and build | Clean install from the committed lockfile. Verify ESLint, Prettier check, Vite production build and direct navigation to a nested React route. Missing required configuration fails startup without revealing secrets. |
-| T02 | Sessions and CSRF, HTTP integration | Bootstrap anonymous session, log in with its token, verify rotation, reload current user, log out and reject old session. Check expired sessions, missing token, mismatched origin, role boundaries, identical login errors, 429 and production cookie/header settings. |
+| T02 | Sessions and CSRF, HTTP integration | From a fresh cookie jar, assert bootstrap returns Set-Cookie and no-store. Verify valid credentials without the matching token receive 403. Log in with the matching pair, then assert the first authenticated write rejects the old token and accepts the new one. Verify session ID rotation, reload current user, log out and reject old session. Check expired sessions, missing token, mismatched origin, role boundaries, identical login errors, 429 and production cookie/header settings. |
 | T03 | Lifecycle and field validation, unit | Table-test all 25 pairs among the five statuses. Four forward edges are legal with all prerequisites. Check missing assignee/note, invalid references at the service boundary, whitespace and length limits, nullable assignment in Open, immutable Resolved state and repeat transitions. |
-| T04 | MongoDB consistency and API contract | Verify create adds version 1 and event 1, edit and reassignment include before/after values, and each transition appends exactly one event. Submit two writes at the same revision. Expect one success, one 409 and one new event. Force the event insert to fail inside the transaction using a test-only stub at the insert boundary. Read both collections after abort. Retry creation with the same report key and confirm one incident, one creation event. |
+| T04 | MongoDB consistency and API contract | Verify create adds version 1 and event 1, edit and reassignment include before/after values, and each transition appends exactly one event. Race a resolution against an edit at the same revision. Exercise both winning orders. If resolution wins, check the stale edit receives STALE_VERSION before the terminal-state check, all three timestamps agree and the actor and recovery note survive. Expect one success, one 409 and one new event. Force the event insert to fail inside the transaction using a test-only stub at the insert boundary. Read both collections after abort. Retry creation with the same report key and confirm one incident, one creation event. |
 | T05 | Service catalog, role enforcement and errors | Admin creates and renames, references survive rename, stale version conflicts, duplicate key conflicts, engineer write receives 403, anonymous read receives 401, and both roles can list. Check malformed IDs, unknown fields, wrong types, excessive bodies and unknown resource handling. |
 | T06 | Queue and activity retrieval | Seed tied update times and all four severities. Combine search with status, service and assignee. Check unassigned, Critical-first sort, empty results, out-of-range pages, invalid enum/page size, and two adjacent pages without duplicate IDs on a fixed fixture. Verify history order and page counts. |
 | T07 | Metrics, unit and database aggregation | Three reports: one unresolved, one resolved after 15 minutes, one after 45. Expect active 1, resolved 2, mean 30 minutes. Remove both resolved records in an isolated fixture and expect a null mean. Check all bucket counts and boundaries against the fixture, including valid zero-duration resolution. |
 | T08 | Browser workflows and accessibility | Admin creates a service, engineer reports an incident for it, assigns an engineer, advances to Resolved and sees the event history and updated metrics after refresh. Try service management as an engineer. Use a second context to produce a stale edit and recover the draft. Exercise empty/error/success states, keyboard-only forms, labels, visible focus and text status. Check at 390px and 1280px, plus a throttled request for loading feedback. |
-| T09 | Data setup and Atlas smoke | Seed two roles, multiple engineers, multiple services, and all statuses/severities. Use stable seed identifiers and insert missing fixtures transactionally. Rerun seed, preserve an edited record and compare counts. Inspect indexes, run one create/transition/read on Atlas, restart the API and read back the record and its events. Record index names and redacted outcomes. |
+| T09 | Data setup and Atlas smoke | Seed two roles, multiple engineers, multiple services, and all statuses/severities. Use stable seed identifiers and insert missing fixtures transactionally. Rerun seed, preserve an edited record and compare counts. Check every seeded resolved incident has a valid timestamp and matching terminal recovery event. Inspect indexes, run one create/transition/read on Atlas, restart the API and read back the record and its events. Record index names and redacted outcomes. |
 | T10 | Release and dependency verification | Run full and production dependency audits against the lockfile, review findings and record dispositions. Check tracked files and history for credentials. Verify CI from a clean checkout, public URL, README steps, screenshots/demo, known limitations and all five actual CodeZero entries. |
 
 ## Isolation and execution order
@@ -40,12 +40,26 @@ Use Node's test runner for pure server rules and Supertest against the real Expr
 4. Keep browser acceptance data separate from unit/HTTP fixtures. Seed two independent accounts and a known starting queue so the browser can assert an exact metric change. Capture synthetic screenshots after the end-to-end flow succeeds.
 5. Once the workspace scripts exist, run clean install, lint/format checks, unit tests, replica-set API tests, build, and browser tests in CI. Record the local production build and Atlas smoke separately. CI should use an isolated database without Atlas credentials.
 
+## Checkpoint 1 database evidence · December 10
+
+An isolated MongoDB 8.0.40 single-node replica set elected a primary in Docker. The [mongosh fixture](evidence/replica-set-smoke.js) exercised real transactions against synthetic records. A duplicate event caused rollback in both collections. A committed resolution survived an overlapping stale transaction, which received MongoDB write conflict 112 and observed revision 5 on retry. The fixture ended with two resolved incidents, zero active and a 30-minute mean. All three checks passed. HTTP status mapping, CSRF and Atlas acceptance await the application.
+
+To reproduce from the repository root, use a fresh disposable container. Wait for MongoDB to accept connections before initiating the replica set, then wait for primary election before running the fixture.
+
+```sh
+docker run -d --rm --name incidentops-review --network none --tmpfs /data/db --tmpfs /data/configdb mongo:8.0 --replSet reviewrs --bind_ip 127.0.0.1
+docker exec incidentops-review mongosh --quiet --eval 'rs.initiate({_id:"reviewrs",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+docker exec incidentops-review mongosh --quiet --eval 'db.hello().isWritablePrimary'
+docker exec -i incidentops-review mongosh --quiet --norc --file /dev/stdin < docs/evidence/replica-set-smoke.js
+docker stop incidentops-review
+```
+
 ## Results ledger
 
 | Phase | Evidence status |
 | --- | --- |
 | P1 repository and design | Verified December 10, 2026 against design baseline `eb24f55`. Results appear below. |
-| P2–P5 implementation | Runtime suite, database operations, lint, dependency audit, production build, browser checks, screenshots, and CI are pending. There is no application test result yet. |
+| P2–P5 implementation | Application runtime suite, Atlas operations, lint, dependency audit, production build, browser checks, screenshots, and CI are pending. There is no application test result yet. |
 
 **Phase 1 checks executed**
 
@@ -53,8 +67,8 @@ Use Node's test runner for pure server rules and Supertest against the real Expr
 - The same inspection checked the 7 rubric percentages against the supplied weights (total 100%), all 13 Phase 1 items, 18 delivery rows, and 10 test IDs. It checked 14 method/path/access combinations, the 5 lifecycle states, the 4 forward edges and the terminal rule against the design.
 - Eleven `git check-ignore --no-index` probes confirmed that local environment files, representative build/test outputs and private-key filenames are ignored. The example environment file was trackable with blank secret values. A pattern scan of all 10 files found no matching private-key headers, credential-bearing MongoDB URIs, or common GitHub/OpenAI token formats.
 - `git diff --cached --check` passed before the design commit. `git fsck --full` passed afterward. A separate local `git clone --local --no-hardlinks` reproduced the commit and all 10 tracked files byte-for-byte with a clean worktree. The deliverable repository had zero remotes.
-- A timezone-aware date check confirmed the Sunday deadline and 60-minute buffer between the planned submission and cutoff.
+- At the original baseline, a timezone-aware date check confirmed the Sunday deadline and 60-minute buffer between the planned submission and cutoff.
 
-These checks validate the planning artifact. Runtime authorization, database atomicity, and metric correctness still require the tests above.
+These checks validate the planning artifact. The checkpoint fixture verifies database behavior. The application still needs integrated authorization, write-path and dashboard tests.
 
 For each future run record the date, commit, command, environment, pass/fail/skip counts, relevant fixes, retest evidence and remaining limitations. Before submission, repeat the documented installation as a new reviewer would.

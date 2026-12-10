@@ -46,7 +46,7 @@ The test IDs refer to [the test catalog](TESTING.md). P2–P5 refer to the [road
 | R13 | MongoDB design and verification | Inspect actual indexes, verify persistence across restart, role references, event rollback, and Atlas access with synthetic data. T04, T09. | P2–P5 | Designed |
 | R14 | Unit, API and end-to-end testing | Exercise domain invariants, HTTP with a real transaction-capable database, and browser workflows. Record executed commands and limitations. T02–T09. | P2–P5 | Designed |
 | R15 | Engineering quality and supply chain | Pin compatible dependencies in one lockfile. Verify lint, formatting, production build, audits and GitHub Actions once a verified remote exists. T01, T10. | P2–P5 | Designed |
-| R16 | Mandatory CodeZero evidence | Log five distinct actual extension sessions with task, prompt, contribution, changed files, verification, checks and outcome. [Evidence log](CODEZERO-LOG.md). | P1–P5 | Pending · 0/5 |
+| R16 | Mandatory CodeZero evidence | Log five distinct actual extension sessions with task, prompt, contribution, changed files, verification, checks and outcome. [Evidence log](CODEZERO-LOG.md). | P1–P5 | Activity 1 verified · 1/5 |
 | R17 | Local repo, public GitHub repo and documentation | Local design baseline exists. Before submission verify public URL, meaningful history, clean-clone setup, screenshots/demo and documented limitations. T10. | P1, P5 | Prepared locally · public delivery pending |
 | R18 | Independent understanding | Candidate walks through one resolution request and explains a rejected stale edit, their judgment on an actual AI suggestion, and the metric denominator using evidence. | P1, P5 | Prompts prepared · walkthrough pending |
 
@@ -65,5 +65,5 @@ The test IDs refer to [the test catalog](TESTING.md). P2–P5 refer to the [road
 | 9. Design testing | [Test catalog and evidence plan](TESTING.md) |
 | 10. Establish persistent documentation | [Engineering agreement](../AGENTS.md) and [project README](../README.md) |
 | 11. Establish deadline roadmap | [Dated phase gates and submission buffer](ROADMAP.md) |
-| 12. Identify genuine CodeZero activity | [First proposed prompt and evidence template](CODEZERO-LOG.md) |
+| 12. Identify genuine CodeZero activity | [Actual architecture review and evidence template](CODEZERO-LOG.md) |
 | 13. Map assessment to evidence | Delivery matrix R01–R18 above |
