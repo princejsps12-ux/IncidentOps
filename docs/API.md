@@ -43,7 +43,7 @@ Paged responses carry `meta: {page, pageSize, total, totalPages}` alongside `dat
 
 ## Responses, validation and recovery
 
-Each nonempty success has `data`. Each failure has `error.code`, a safe human-readable `error.message`, and a `requestId`. Validation can include `error.fields` keyed by public field names. A duplicate report includes the existing `error.incidentId` for that authenticated reporter.
+Each nonempty success has `data`. Each failure has `error.code`, a safe human-readable `error.message`, and a `requestId`. Validation can include `error.fields` keyed by public field names. An identical normalized creation replay returns 200 with current detail. Changed content under the same reporter/key returns 409 REPORT_KEY_REUSED.
 
 | Status | Application behavior |
 | --- | --- |
@@ -60,3 +60,27 @@ Each nonempty success has `data`. Each failure has `error.code`, a safe human-re
 All mutations require the session-bound `X-CSRF-Token` header and the expected browser origin. Accept JSON for mutations carrying a body. An empty logout body is valid. Protected routes authenticate before resource lookup. Unknown query keys and raw client-provided Mongo filters are rejected. The UI prompts for login on 401, offers a fresh read on stale writes, and displays retry guidance for transient errors.
 
 For example, an engineer viewing Monitoring at version 4 can submit a transition to Resolved with a recovery note and `expectedVersion: 4`. If another engineer already changed version 4, the response is 409 with `STALE_VERSION`. The second engineer sees the new incident and can review the original draft. The rejected request creates zero activity entries. When resolution wins, the version-5 response follows commit. A competing version-4 edit gets `STALE_VERSION` even though version 5 is terminal. Refreshing the detail preserves the losing draft for inspection.
+
+## Implemented response shapes
+
+IDs are strings, revisions and counts are integers, and timestamps are UTC strings. Objects below have only the listed fields. List responses return arrays of their row type inside `data`. The self profile includes email and role. Other people appear only as summaries.
+
+```ts
+type Person = { id: string, displayName: string }
+type Profile = Person & { email: string, role: 'admin' | 'engineer' }
+type Session = { user: Profile | null, csrfToken: string }
+type ServiceRef = { id: string, key: string, name: string }
+type Service = ServiceRef & { description: string, version: number }
+type Severity = 'critical' | 'high' | 'medium' | 'low'
+type Status = 'open' | 'investigating' | 'identified' | 'monitoring' | 'resolved'
+type Row = { id: string, title: string, severity: Severity, status: Status, service: ServiceRef, assignee: Person | null, version: number, updatedAt: string }
+type Detail = Row & { description: string, reporter: Person, createdAt: string, resolvedAt: string | null }
+type Delta = { before: string | null, after: string | null }
+type Activity = { version: number, actor: Person, at: string, kind: 'created' | 'edited' | 'transitioned', changes: Partial<Record<'title'|'description'|'severity'|'serviceId'|'assigneeId'|'status'|'resolvedAt', Delta>>, note: string | null }
+type Dashboard = { activeCount: number, resolvedCount: number, byStatus: Record<Status,number>, activeBySeverity: Record<Severity,number>, meanResolutionMinutes: number | null }
+type Success<T> = { data: T }
+type Page<T> = Success<T[]> & { meta: { page: number, pageSize: number, total: number, totalPages: number } }
+type Failure = { error: { code: string, message: string, fields?: Record<string,string> }, requestId: string }
+```
+
+Session bootstrap and login return Session. Logout returns 204. The engineer directory returns Person rows. Catalog writes return Service. Incident reads and writes return Detail, the queue returns Page<Row>, history returns Page<Activity> and analytics returns Dashboard.

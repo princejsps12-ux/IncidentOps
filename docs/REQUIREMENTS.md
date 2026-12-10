@@ -1,5 +1,7 @@
 # Scope and assessment traceability
 
+**Employer clarification.** The candidate confirmed the original employer email requires MongoDB. Atlas is an optional deployment choice. The local replica set satisfies the database technology requirement.
+
 **Source and status.** The December 10 candidate brief supplies the assessment deliverables, rubric, deadline, and proposed IncidentOps features. A separate employer-issued assessment sheet was not included with the brief. The rubric below is transcribed from the supplied requirements. The feature choices and acceptance criteria are project decisions. Reconcile any additional instructions on the original submission form before handoff.
 
 ## Minimum viable release
@@ -13,11 +15,15 @@ One engineering team shares a queue. An administrator maintains a small service 
 | Trend charts, date filters, exports and saved views | First demonstrate correct all-time counts and durations, including an empty database. |
 | Live refresh, outbound integrations, attachments, and notifications | Revisit after submission. The MVP records incidents manually and refreshes after confirmed writes. |
 
+## Phase 2 evidence
+
+R01–R09 and R11–R14 have backend implementation in `server/src` and automated evidence in `server/test/backend.test.js`. The tests cover persisted authentication and roles, service writes, history, both write races, idempotency conflicts, query parameters, metrics and seed reruns. R01 and R10 still need the browser UI. R12 and R15 have local dependency and quality checks. CI, browser tests, release evidence and public delivery remain pending. The matrix below preserves Phase 1 design status.
+
 ## Assessment rubric
 
 | Evaluation criterion | Weight | Evidence to present for evaluation |
 | --- | ---: | --- |
-| Technical skills and implementation | 25% | Runnable MERN workspaces, Atlas-backed workflow, authenticated HTTP calls, indexed queries, atomic event history. |
+| Technical skills and implementation | 25% | Runnable MERN workspaces, MongoDB-backed workflow, authenticated HTTP calls, indexed queries, atomic event history. |
 | Code quality and maintainability | 20% | Small routes and domain functions, shared client request handling, named constraints, lint/format checks, reviewed commits and clean setup. |
 | Problem-solving abilities | 15% | Demonstrate stale edits, duplicate report handling, failed event rollback, empty metrics and the corresponding design decisions. |
 | AI tool usage | 15% | Five genuine Frigga CodeZero entries with actual prompts, candidate judgment and independent evidence. |
@@ -31,7 +37,7 @@ The test IDs refer to [the test catalog](TESTING.md). P2–P5 refer to the [road
 
 | ID | Requirement | Acceptance and planned evidence | Target | Phase 1 state |
 | --- | --- | --- | --- | --- |
-| R01 | MERN, Vite, React Router, module boundaries | A browser route persists a record in Atlas through Express/Mongoose and reads it after refresh. npm clean install and build pass on Node 24. T01, T08, T09. | P2–P4 | Designed |
+| R01 | MERN, Vite, React Router, module boundaries | A browser route persists a record in MongoDB through Express/Mongoose and reads it after refresh. npm clean install and build pass on Node 24. T01, T08, T09. | P2–P4 | Designed |
 | R02 | Authentication and authorization | Both seeded roles sign in and out. Protected reads reject anonymous requests and restricted writes reject engineers. T02, T05. | P2 | Designed |
 | R03 | Service management | Admin creates and edits a uniquely keyed service. An engineer can select it on a report. Stale admin edits conflict. T05, T08. | P2–P4 | Designed |
 | R04 | Create, edit and assign incidents | Validate service, reporter and assignee references. Edit and reassign persist correctly. Repeated submissions preserve one report. T03, T04, T08. | P3–P4 | Designed |
@@ -43,10 +49,10 @@ The test IDs refer to [the test catalog](TESTING.md). P2–P5 refer to the [road
 | R10 | Accessible, responsive UI and feedback | Complete main flow by keyboard at desktop and narrow widths. Show loading, empty, error, conflict and success states. T08. | P4 | Designed |
 | R11 | Synthetic demonstration data | Seed role accounts, services, incidents across all statuses and severities, assignments and event histories. A rerun preserves counts and existing work. T09. | P2–P4 | Designed |
 | R12 | Security and errors | Hashed passwords, private environment, sign-in throttling, headers, origin and CSRF checks, field allowlists, safe error envelopes and secret review. T01, T02, T05, T10. | P2–P5 | Designed |
-| R13 | MongoDB design and verification | Inspect actual indexes, verify persistence across restart, role references, event rollback, and Atlas access with synthetic data. T04, T09. | P2–P5 | Designed |
+| R13 | MongoDB design and verification | Inspect actual indexes, verify persistence across restart, role references, event rollback, and replica-set access with synthetic data. T04, T09. | P2–P5 | Designed |
 | R14 | Unit, API and end-to-end testing | Exercise domain invariants, HTTP with a real transaction-capable database, and browser workflows. Record executed commands and limitations. T02–T09. | P2–P5 | Designed |
 | R15 | Engineering quality and supply chain | Pin compatible dependencies in one lockfile. Verify lint, formatting, production build, audits and GitHub Actions once a verified remote exists. T01, T10. | P2–P5 | Designed |
-| R16 | Mandatory CodeZero evidence | Log five distinct actual extension sessions with task, prompt, contribution, changed files, verification, checks and outcome. [Evidence log](CODEZERO-LOG.md). | P1–P5 | Activity 1 verified · 1/5 |
+| R16 | Mandatory CodeZero evidence | Log five distinct actual extension sessions with task, prompt, contribution, changed files, verification, checks and outcome. [Evidence log](CODEZERO-LOG.md). | P1–P5 | Activities 1–2 verified · 2/5 |
 | R17 | Local repo, public GitHub repo and documentation | Local design baseline exists. Before submission verify public URL, meaningful history, clean-clone setup, screenshots/demo and documented limitations. T10. | P1, P5 | Prepared locally · public delivery pending |
 | R18 | Independent understanding | Candidate walks through one resolution request and explains a rejected stale edit, their judgment on an actual AI suggestion, and the metric denominator using evidence. | P1, P5 | Prompts prepared · walkthrough pending |
 

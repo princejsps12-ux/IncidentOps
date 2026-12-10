@@ -1,6 +1,6 @@
 # Frigga CodeZero evidence log
 
-**Completed extension activities: 1 of 5.**
+**Completed extension activities: 2 of 5.**
 
 ## Activity 1 · architecture review · December 10, 2026, approximately 3:41–3:43 PM IST
 
@@ -19,11 +19,20 @@ The signed-in Frigga CodeZero VS Code extension (`frigga.code0` 2.3.0) opened th
 
 **Executed checks and outcome.** CodeZero reported a document review and tool availability checks. The independent verification used `git status --short --branch` to check the review left the baseline clean, `docker version` to confirm daemon access, and `mongosh` for the replica-set test. An initial shell assertion helper was unavailable after initiation. A separate hello command confirmed the primary. All three fixture checks passed, and the disposable container was stopped. The [test ledger](TESTING.md) preserves commands, results and limitations. The checkpoint commit contains the resulting docs and fixture. The December 12 target was requested by the candidate.
 
+## Activity 2 · lifecycle implementation and concurrency · December 10, 2026, 8:09 PM IST
+
+Submitted through Frigga CodeZero 2.3.0 in the IncidentOps VS Code window with provider Codex, default GPT-6.2-Sol, in the existing design review chat.
+
+> Checkpoint 2: review server/src/lifecycle.js for invalid boundary inputs and error precedence. Recommend a deterministic HTTP integration test for both winning orders and actual MongoDB transaction callback retries. Review only, do not edit files.
+
+CodeZero probed the initial helper. It identified an unknown source state wrapping around to Open, a missing target after Resolved, unsafe note types, invalid resolution times, and the need to distinguish malformed inputs from stale versions. It suggested explicit forward edges and a bounded barrier after a transaction snapshot read, with the losing callback's second revision observed directly.
+
+Accepted the explicit edge map and time guards in `server/src/lifecycle.js`. Strict request validation in `inputs.js` precedes transactional revision checks in `incidents.js`. Verification in `server/test/backend.test.js` exercises all 25 state pairs, corrupt state and malformed inputs, rollback, and both winning orders. A real database write conflict caused the driver to repeat the callback, producing reads of revisions 4 then 5 and a single winner event. The independently executed `npm test` run passed all ten tests. The extension reviewed the helper before the HTTP implementation existed. Runtime evidence comes from the later independent tests.
+
 ## Remaining checkpoints
 
 | Activity | When to use the extension | Material to review and independently verify |
 | --- | --- | --- |
-| 2. Lifecycle and validation | At the first domain-rule implementation, before building the full incident API | Give CodeZero the transition function and failing or edge-case examples. Verify the final decision with the transition matrix and note/assignment unit tests. |
 | 3. API and MongoDB | After the first transactional write path exists | Ask CodeZero to review a real create/edit/event path and its indexes. Exercise rollback, duplicate report and concurrent stale writes on a replica set. |
 | 4. Frontend integration | When the React flow can call the API | Give CodeZero a reproducible UI behavior or a concrete integration review, such as stale-draft recovery or session expiry. Re-run the browser flow and record the result. |
 | 5. Testing and defects | Before the release candidate | Share an actual failing check, coverage gap or concrete untested boundary. Review its contribution, add or refine the relevant test, and run it. |

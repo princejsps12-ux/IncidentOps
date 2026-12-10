@@ -1,1 +1,26 @@
-{"name":"incidentops","private":true,"version":"0.1.0","type":"module","engines":{"node":"24.x"},"workspaces":["client","server"],"scripts":{"start":"node --env-file-if-exists=.env server/src/start.js","seed":"node --env-file-if-exists=.env server/src/seed.js","test":"node --test server/test/*.test.js"}}
+{
+  "name": "incidentops",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/src/start.js",
+    "seed": "node --env-file-if-exists=.env server/src/seed.js",
+    "test": "node --test server/test/*.test.js",
+    "lint": "eslint server",
+    "format:check": "prettier --check server client/package.json package.json eslint.config.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "16.5.0",
+    "prettier": "3.10.2"
+  }
+}

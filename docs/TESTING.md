@@ -42,24 +42,20 @@ Use Node's test runner for pure server rules and Supertest against the real Expr
 
 ## Checkpoint 1 database evidence · December 10
 
-An isolated MongoDB 8.0.40 single-node replica set elected a primary in Docker. The [mongosh fixture](evidence/replica-set-smoke.js) exercised real transactions against synthetic records. A duplicate event caused rollback in both collections. A committed resolution survived an overlapping stale transaction, which received MongoDB write conflict 112 and observed revision 5 on retry. The fixture ended with two resolved incidents, zero active and a 30-minute mean. All three checks passed. HTTP status mapping, CSRF and Atlas acceptance await the application.
+The historical smoke fixture and original results are available at commit `c2df7e1`. Its partial records have been retired. The current suite seeds complete histories through the application's transactional commands.
 
-To reproduce from the repository root, use a fresh disposable container. Wait for MongoDB to accept connections before initiating the replica set, then wait for primary election before running the fixture.
+## Phase 2 runtime results · December 10
 
-```sh
-docker run -d --rm --name incidentops-review --network none --tmpfs /data/db --tmpfs /data/configdb mongo:8.0 --replSet reviewrs --bind_ip 127.0.0.1
-docker exec incidentops-review mongosh --quiet --eval 'rs.initiate({_id:"reviewrs",members:[{_id:0,host:"127.0.0.1:27017"}]})'
-docker exec incidentops-review mongosh --quiet --eval 'db.hello().isWritablePrimary'
-docker exec -i incidentops-review mongosh --quiet --norc --file /dev/stdin < docs/evidence/replica-set-smoke.js
-docker stop incidentops-review
-```
+Use Node 24.22.0, npm 11.19.1, the committed lockfile and the MongoDB image digest in `compose.yaml`. Run `docker compose up -d --wait`, `npm ci`, `npm test`, `npm run lint` and `npm run format:check`. Supertest uses the real Express application and Mongoose connection. Each run owns a fresh uniquely named database. The test cleanup checks its name before dropping it.
+
+Ten tests passed, zero failed or skipped. In both deterministic races a test-only callback paused the losing HTTP request after its snapshot read. A separately authenticated winner committed. On release, the losing callback read versions 4 and 5 across attempts and returned 409. A separate test induced a duplicate event index failure inside MongoDB, observed HTTP 500, and verified both collections retained the previous revision. The private error stayed out of the response. Both roles also signed in against the standalone process started with `npm start`. The live seeded dashboard showed four active incidents and one resolution after 40 minutes.
 
 ## Results ledger
 
 | Phase | Evidence status |
 | --- | --- |
 | P1 repository and design | Verified December 10, 2026 against design baseline `eb24f55`. Results appear below. |
-| P2–P5 implementation | Application runtime suite, Atlas operations, lint, dependency audit, production build, browser checks, screenshots, and CI are pending. There is no application test result yet. |
+| P2 backend | See the executed results above. Browser checks, frontend build, screenshots and release CI are pending. |
 
 **Phase 1 checks executed**
 

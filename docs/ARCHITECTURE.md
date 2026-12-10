@@ -11,7 +11,7 @@ Express routes → session and role checks → request schema → controller
     ↓
 Domain service · lifecycle, assignment, revision, metrics
     ↓
-Mongoose → MongoDB Atlas
+Mongoose → MongoDB replica set
              ├─ users, services, sessions
              └─ incidents + incidentEvents (one transaction per incident change)
 ```
@@ -66,7 +66,7 @@ Both signed-in roles can edit any active incident in the shared queue. Assignmen
 1. Validate the caller, field allowlist, and input types. Load the current incident and references in a transaction. Check the submitted version before applying the lifecycle and edit rules.
 2. Update with a predicate on incident ID and the expected version. Increment once, set the server time, and insert one event with the resulting version using the same database session. An empty edit is a validation error. A failed event insert aborts the incident change.
 3. Use the driver's transaction helper for transient transaction retries. The callback only performs transactional database work. Re-read the revision on every callback retry before checking terminal state. Return success only after commit. A stale caller gets `409 STALE_VERSION`. The UI preserves the draft and fetches the latest version for review.
-4. For creation, keep one report key per draft across double-clicks and ambiguous network retries. A repeated key from the same reporter returns `409 DUPLICATE_REPORT` and that incident ID. The client can open the saved report. The event count stays at one for creation.
+4. For creation, keep one report key per draft across double-clicks and ambiguous network retries. Compare the stored SHA-256 fingerprint of normalized creation fields. An identical replay returns 200 with current detail. Changed content returns `409 REPORT_KEY_REUSED`. The client can open the saved report. The event count stays at one for creation.
 
 A bounded embedded timeline would give simple single-document updates, but would discard old entries after the cap. Separate event documents preserve the full audit trail and paginate independently. The cost is a replica-set requirement for local integration tests and an extra write per change. Atlas and the test setup must demonstrate rollback before this choice is accepted in implementation. [MongoDB transaction semantics](https://www.mongodb.com/docs/manual/core/transactions/)
 
