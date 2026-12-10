@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { isIP } from 'node:net'
 import express from 'express'
 import session from 'express-session'
@@ -40,6 +41,7 @@ export function application({
   origin,
   production = false,
   trustedProxyIp,
+  clientDir,
   afterRead,
   bootstrapMax = 60,
 }) {
@@ -249,6 +251,12 @@ export function application({
     )
   })
   api.get('/analytics/summary', async (req, res) => ok(res, await analytics()))
+  if (clientDir) {
+    app.use(express.static(clientDir, { index: false }))
+    app.get(/^\/(?!api(?:\/|$))[^.]*$/, (req, res) =>
+      res.sendFile(resolve(clientDir, 'index.html')),
+    )
+  }
   app.use((req, res, next) => next(new Fault(404, 'NOT_FOUND')))
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err)

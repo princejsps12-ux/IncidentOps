@@ -14,11 +14,15 @@
     "start": "node --env-file-if-exists=.env server/src/start.js",
     "seed": "node --env-file-if-exists=.env server/src/seed.js",
     "test": "node --test server/test/*.test.js",
-    "lint": "eslint server",
-    "format:check": "prettier --check server client/package.json package.json eslint.config.js"
+    "lint": "eslint server client/src e2e",
+    "format:check": "prettier --check server client/src client/index.html client/vite.config.js client/package.json e2e playwright.config.js package.json eslint.config.js",
+    "dev": "npm run dev -w client",
+    "build": "npm run build -w client",
+    "test:browser": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.2",
     "eslint": "10.16.0",
     "globals": "16.5.0",
     "prettier": "3.10.2"

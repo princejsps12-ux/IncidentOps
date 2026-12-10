@@ -1,9 +1,13 @@
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import mongoose from 'mongoose'
 import { connect, localUri } from './models.js'
 import { application } from './app.js'
 try {
   await connect(process.env.MONGODB_URI || localUri)
+  const dist = fileURLToPath(new URL('../../client/dist/', import.meta.url))
   const app = application({
+    clientDir: existsSync(dist + 'index.html') ? dist : undefined,
     trustedProxyIp: process.env.TRUSTED_PROXY_IP,
     secret: process.env.SESSION_SECRET,
     origin: process.env.APP_ORIGIN || 'http://localhost:5173',
