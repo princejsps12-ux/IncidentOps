@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { randomUUID, randomBytes } from 'node:crypto'
 import mongoose from 'mongoose'
 import request from 'supertest'
+import argon2 from 'argon2'
+import MongoStore from 'connect-mongo'
 import { connect, localUri, Event, Incident, Service } from '../src/models.js'
 import { application } from '../src/app.js'
 import { seed } from '../src/seed.js'
@@ -14,9 +16,10 @@ const passwords = { admin: randomUUID(), engineer: randomUUID() }
 const dbName = 'incidentops_test_' + randomUUID().replaceAll('-', '')
 const prefix = '/api/v1'
 let app, admin, engineer, sam, service, hook
-async function login(email, password) {
-  const agent = request.agent(app)
+async function login(email, password, instance = app) {
+  const agent = request.agent(instance)
   const bootstrap = await agent.get(prefix + '/auth/session').expect(200)
+  assert.equal(bootstrap.headers['cache-control'], 'no-store')
   const send = (method, path, body, csrf) =>
     agent[method](prefix + path)
       .set('Origin', origin)
@@ -28,6 +31,10 @@ async function login(email, password) {
     { email, password },
     bootstrap.body.data.csrfToken,
   ).expect(200)
+  assert.ok(
+    auth.headers['set-cookie'][0].split(';')[0] !==
+      bootstrap.headers['set-cookie'][0].split(';')[0],
+  )
   return {
     agent,
     user: auth.body.data.user,
@@ -82,6 +89,11 @@ test('sessions authenticate both roles, enforce CSRF and permissions, and redact
     .set('X-CSRF-Token', admin.old)
     .send({})
     .expect(403)
+  await admin
+    .write('post', '/services', { key: 'CS', name: 'Origin check' })
+    .set('Origin', 'https://other.example')
+    .expect(403)
+  assert.equal(await Service.countDocuments({ key: 'CS' }), 0)
   await engineer
     .write('post', '/services', { key: 'AB', name: 'Blocked' })
     .expect(403)
@@ -356,17 +368,33 @@ test('assignment, validation precedence, ordering, pagination and logout', async
   await engineer.agent.get(prefix + '/incidents?pageSize=51').expect(400)
   const fresh = await login(engineer.user.email, passwords.engineer)
   await fresh.write('post', '/auth/logout').expect(204)
-  await fresh.agent.get(prefix + '/services').expect(401)
+  await request(app)
+    .get(prefix + '/services')
+    .set('Cookie', fresh.cookie)
+    .expect(401)
 })
 test('secure cookies require TLS from the configured proxy peer', async () => {
+  for (const invalid of [undefined, '', origin, 'https://ops.example/path'])
+    assert.throws(
+      () => application({ secret, origin: invalid, production: true }),
+      /Invalid server configuration/,
+    )
   const bootstrap = (trustedProxyIp) =>
-    request(application({ secret, origin, production: true, trustedProxyIp }))
+    request(
+      application({
+        secret,
+        origin: 'https://ops.example',
+        production: true,
+        trustedProxyIp,
+      }),
+    )
       .get(prefix + '/auth/session')
       .set('X-Forwarded-Proto', 'https')
-  assert.match(
-    (await bootstrap('127.0.0.1')).headers['set-cookie'][0],
-    /; Secure/,
-  )
+  const { headers } = await bootstrap('127.0.0.1')
+  assert.match(headers['content-security-policy'], /upgrade-insecure-requests/)
+  const flags = headers['set-cookie'][0].split('; ').slice(1)
+  for (const flag of ['Secure', 'HttpOnly', 'SameSite=Lax', 'Path=/'])
+    assert.ok(flags.includes(flag))
   for (const peer of [undefined, '192.0.2.1'])
     assert.equal((await bootstrap(peer)).headers['set-cookie'], undefined)
   assert.throws(() =>
@@ -416,6 +444,12 @@ test('local synthetic credentials cannot establish a production session', async 
     production: true,
     trustedProxyIp: '127.0.0.1',
   })
+  const local = await login(engineer.user.email, passwords.engineer)
+  await request(secure)
+    .get(prefix + '/services')
+    .set('X-Forwarded-Proto', 'https')
+    .set('Cookie', local.cookie)
+    .expect(401)
   const bootstrap = await request(secure)
     .get(prefix + '/auth/session')
     .set('X-Forwarded-Proto', 'https')
@@ -459,32 +493,77 @@ test('response reference failure rolls back both create and transition', async (
   assert.equal(await Event.countDocuments({ incidentId: id }), 4)
 })
 
-test('absolute session expiry returns 401 while a valid cookie still loads the session', async () => {
-  const { cookie, user } = await login(engineer.user.email, passwords.engineer)
-  await request(app)
-    .get(prefix + '/services')
-    .set('Cookie', cookie)
-    .expect(200)
+test('authenticated sessions require a valid future application deadline', async () => {
+  const instance = application({ secret, origin })
   const sessions = mongoose.connection.db.collection('sessions')
-  const sid = decodeURIComponent(cookie.split('=')[1]).slice(2).split('.')[0]
-  const row = await sessions.findOne({ _id: sid })
-  assert.ok(row.expires > new Date())
-  const session = JSON.parse(row.session)
-  assert.equal(session.userId, user.id)
-  session.until = Date.now() - 1
-  await sessions.updateOne(
-    { _id: sid },
-    { $set: { session: JSON.stringify(session) } },
+  for (const deadline of [Date.now() - 1, undefined, null, 0, 'invalid']) {
+    const { cookie } = await login(
+      engineer.user.email,
+      passwords.engineer,
+      instance,
+    )
+    const sid = decodeURIComponent(cookie.split('=')[1]).slice(2).split('.')[0]
+    const row = await sessions.findOne({ _id: sid })
+    assert.ok(row.expires > new Date())
+    const session = JSON.parse(row.session)
+    assert.equal(session.userId, engineer.user.id)
+    session.until = deadline
+    await sessions.updateOne(
+      { _id: sid },
+      { $set: { session: JSON.stringify(session) } },
+    )
+    const expired = await request(instance)
+      .get(prefix + '/services')
+      .set('Cookie', cookie)
+      .expect(401)
+    assert.equal(expired.body.error.code, 'AUTH_REQUIRED')
+    const bootstrap = await request(instance)
+      .get(prefix + '/auth/session')
+      .set('Cookie', cookie)
+      .expect(200)
+    assert.equal(bootstrap.body.data.user, null)
+    assert.ok(bootstrap.body.data.csrfToken)
+  }
+})
+
+test('known and unknown accounts both verify a password and return the same error', async (t) => {
+  const agent = request.agent(application({ secret, origin }))
+  const bootstrap = await agent.get(prefix + '/auth/session').expect(200)
+  const verify = t.mock.method(argon2, 'verify')
+  for (const email of [engineer.user.email, 'unknown@incidentops.example']) {
+    const result = await agent
+      .post(prefix + '/auth/login')
+      .set('Origin', origin)
+      .set('X-CSRF-Token', bootstrap.body.data.csrfToken)
+      .send({ email, password: randomUUID() })
+      .expect(401)
+    assert.deepEqual(result.body.error, {
+      code: 'INVALID_CREDENTIALS',
+      message: 'invalid credentials',
+    })
+  }
+  assert.equal(verify.mock.callCount(), 2)
+})
+
+test('bootstrap and login report session-store failure before issuing a cookie', async (t) => {
+  const agent = request.agent(app)
+  const bootstrap = await agent.get(prefix + '/auth/session').expect(200)
+  t.mock.method(MongoStore.prototype, 'set', (_sid, _data, callback) =>
+    callback(new Error('synthetic store failure')),
   )
-  const expired = await request(app)
-    .get(prefix + '/services')
-    .set('Cookie', cookie)
-    .expect(401)
-  assert.equal(expired.body.error.code, 'AUTH_REQUIRED')
-  const bootstrap = await request(app)
-    .get(prefix + '/auth/session')
-    .set('Cookie', cookie)
-    .expect(200)
-  assert.equal(bootstrap.body.data.user, null)
-  assert.ok(bootstrap.body.data.csrfToken)
+  const loginRequest = agent
+    .post(prefix + '/auth/login')
+    .set('Origin', origin)
+    .set('X-CSRF-Token', bootstrap.body.data.csrfToken)
+    .send({ email: engineer.user.email, password: passwords.engineer })
+  for (const req of [
+    request(app).get(prefix + '/auth/session'),
+    loginRequest,
+  ]) {
+    const result = await req.expect(500)
+    assert.equal(result.body.error.code, 'INTERNAL_ERROR')
+    assert.ok(!result.headers['set-cookie'])
+    assert.ok(!result.body.data)
+  }
+  await agent.get(prefix + '/services').expect(401)
 })

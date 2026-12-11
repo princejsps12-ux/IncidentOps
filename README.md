@@ -20,10 +20,10 @@ Use Node 24, npm 11 and Docker with Compose. From the repository root:
 
 ## Session configuration
 
-Local demo passwords must be 16–256 characters. The seed CLI accepts only the supplied local replica-set URI and refuses production. Production login rejects accounts in the reserved demo email domain. Provision individual accounts separately for any future hosted use.
+Local demo passwords must be 16–256 characters. The seed CLI accepts only the supplied local replica-set URI and refuses production. Production rejects new logins and existing sessions for accounts in the reserved demo email domain. Provision individual accounts separately for any future hosted use.
 
-Production cookies require HTTPS. For TLS termination set `TRUSTED_PROXY_IP` to the single immediate proxy IP, and `APP_ORIGIN` to the public HTTPS origin. The proxy must overwrite forwarded headers and be the only ingress from its trusted address. An empty proxy setting trusts no forwarded headers.
+Production startup requires an explicit canonical HTTPS origin. For TLS termination set `TRUSTED_PROXY_IP` to the single immediate proxy IP, and `APP_ORIGIN` to the public HTTPS origin. The proxy must overwrite forwarded headers and be the only ingress from its trusted address. An empty proxy setting trusts no forwarded headers.
 
 ## Scope and evidence
 
-The [test ledger](docs/TESTING.md) covers the HTTP workflows, transaction retry and rollback evidence. The [assessment matrix](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md), [CodeZero evidence](docs/CODEZERO-LOG.md), and [roadmap](docs/ROADMAP.md) track delivery. This local development setup uses a loopback-only MongoDB port and assumes a trusted machine. Release CI, cross-browser QA and public submission remain later work.
+The [test ledger](docs/TESTING.md) covers the HTTP workflows, transaction retry and rollback evidence. The [assessment matrix](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md), [CodeZero evidence](docs/CODEZERO-LOG.md), and [roadmap](docs/ROADMAP.md) track delivery. This local development setup uses a loopback-only MongoDB port and assumes a trusted machine. Local release QA covers Chromium and selected Firefox and WebKit workflows. Release CI and public submission remain pending.

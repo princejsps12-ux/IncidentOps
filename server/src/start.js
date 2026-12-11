@@ -10,7 +10,7 @@ try {
     clientDir: existsSync(dist + 'index.html') ? dist : undefined,
     trustedProxyIp: process.env.TRUSTED_PROXY_IP,
     secret: process.env.SESSION_SECRET,
-    origin: process.env.APP_ORIGIN || 'http://localhost:5173',
+    origin: process.env.APP_ORIGIN,
     production: process.env.NODE_ENV === 'production',
   })
   const server = app.listen(Number(process.env.PORT || 3000), '127.0.0.1', () =>

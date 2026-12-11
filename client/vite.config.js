@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 export default defineConfig({
-  esbuild: { jsx: 'automatic' },
+  oxc: { jsx: { runtime: 'automatic' } },
   server: {
     host: 'localhost',
     port: 5173,

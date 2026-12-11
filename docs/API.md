@@ -6,7 +6,7 @@ All paths below are relative to `/api/v1`. An anonymous browser can bootstrap a 
 
 | Method | Path | Access | Input and successful result |
 | --- | --- | --- | --- |
-| GET | `/auth/session` | Anyone | Returns 200 with `{user, csrfToken}` inside `data`. On a fresh browser request the server persists a short-lived anonymous session, emits its HttpOnly session cookie via `Set-Cookie`, and sets `Cache-Control: no-store`. Anonymous callers receive `user: null` and a token bound to an anonymous session. Signed-in users receive their own safe profile. |
+| GET | `/auth/session` | Anyone | Returns 200 with `{user, csrfToken}` inside `data`. On a fresh browser request the server persists a short-lived anonymous session, emits its HttpOnly session cookie via `Set-Cookie`, and sets `Cache-Control: no-store`. Anonymous callers receive `user: null` and a token bound to an anonymous session. Signed-in users receive their own safe profile. New sessions must persist before a successful bootstrap or login response. |
 | POST | `/auth/login` | Anonymous session | Submit email and password with the CSRF header. Require the matching anonymous cookie/token pair and expected origin. Missing or mismatched CSRF proof yields 403. On success invalidate the anonymous session, rotate the token, set the cookie and return 200 with the safe user and new token. |
 | POST | `/auth/logout` | Team | Destroy session, clear cookie, return 204 with an empty body. The login page bootstraps a new anonymous session. |
 | GET | `/users/assignees` | Team | Return 200 with engineer IDs and display names, ordered by name then ID. |
@@ -57,7 +57,7 @@ Each nonempty success has `data`. Each failure has `error.code`, a safe human-re
 | 429 | Login throttled. Return a retry interval. |
 | 500 / 503 | Unexpected failure or transient database unavailability. Return the correlation ID and safe message. |
 
-All mutations require the session-bound `X-CSRF-Token` header and the expected browser origin. Accept JSON for mutations carrying a body. An empty logout body is valid. Protected routes authenticate before resource lookup. Unknown query keys and raw client-provided Mongo filters are rejected. The UI prompts for login on 401, offers a fresh read on stale writes, and displays retry guidance for transient errors.
+All mutations require the session-bound `X-CSRF-Token` header and the expected browser origin. Accept JSON for mutations carrying a body. An empty logout body is valid. Protected routes authenticate before resource lookup. An authenticated session requires a valid future absolute deadline and a currently eligible account. Unknown query keys and raw client-provided Mongo filters are rejected. The UI prompts for login on 401, offers a fresh read on stale writes, and displays retry guidance for transient errors.
 
 For example, an engineer viewing Monitoring at version 4 can submit a transition to Resolved with a recovery note and `expectedVersion: 4`. If another engineer already changed version 4, the response is 409 with `STALE_VERSION`. The second engineer sees the new incident and can review the original draft. The rejected request creates zero activity entries. A transition note remains tied to its chosen target. When a conflict changes the next target, the new note starts empty. When resolution wins, the version-5 response follows commit. A competing version-4 edit gets `STALE_VERSION` even though version 5 is terminal. Refreshing the detail preserves the losing draft for inspection.
 

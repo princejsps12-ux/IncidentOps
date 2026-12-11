@@ -1,6 +1,6 @@
 # Frigga CodeZero evidence log
 
-**Completed extension activities: 4 of 5.**
+**Completed extension activities: 5 of 5.**
 
 ## Activity 1 · architecture review · December 10, 2026, approximately 3:41–3:43 PM IST
 
@@ -57,11 +57,20 @@ Submitted separately in a new IncidentOps VS Code chat through Frigga CodeZero 2
 
 Commit `761b6b9` contains the UI fixes and `e2e/workspace.spec.js` regressions. Independently ran `npm run test:browser` (8 passed), `npm run lint`, `npm run format:check` and `npm run build`. Both synthetic roles also passed live sign-in, catalog permissions and logout through Vite.
 
-## Remaining checkpoints
+## Activity 5 · release security and regression review · December 11, 2026 IST
 
-| Activity | When to use the extension | Material to review and independently verify |
-| --- | --- | --- |
-| 5. Testing and defects | Before the release candidate | Share an actual failing check, coverage gap or concrete untested boundary. Review its contribution, add or refine the relevant test, and run it. |
+Frigga CodeZero 2.3.0 (`frigga.code0`) completed the VS Code chat **Review production origin and sessions** using the Codex provider, default GPT-6.2-Sol, on revision `175a512`. The extension reported static inspection, zero edits and no test execution.
+
+**Submitted prompt** (local path redacted)
+
+> Activity 5, release QA at 175a512. In [IncidentOps checkout path redacted] review only server/src/app.js, server/src/start.js and relevant assertions in server/test/backend.test.js. Check production origin validation, session handling and hidden security or regression gaps. Give at most two prioritized findings with file references and a defensive test for each. Static review only. Skip .env and credentials. Do not edit files or run tests.
+
+| Extension finding | Independent verification and outcome |
+| --- | --- |
+| P1. Production accepted the development HTTP origin. Missing or empty configuration fell back to localhost, so the public HTTPS frontend could start and then fail every write. The proxy test also used HTTP. | Traced the fallback in `start.js` and the canonicalization-only check in `app.js`. Accepted. Development retains its local default. Production now requires an explicit canonical HTTPS origin. The backend test rejects missing, empty, HTTP and path-bearing values and boots with a valid HTTPS origin. |
+| P2. A stored session with a user ID and a missing, null or zero deadline could pass the truthiness check. | Confirmed the user lookup followed that guard. Accepted. In `backend.test.js`, retained a signed cookie and a live MongoDB store row for each expired, missing, null, zero and nonnumeric deadline. Each protected read returned 401 and the next bootstrap was anonymous. |
+
+Both fixes and regressions are in the release QA commit containing this entry. The independent `npm test` run passed 19/19. The [release test ledger](TESTING.md#release-qa--december-11-2026) records the additional audit and browser findings.
 
 ## Record each completed interaction
 

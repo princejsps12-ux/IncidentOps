@@ -21,7 +21,7 @@ R01–R09 and R11–R14 have backend implementation in `server/src` and automate
 
 ## Frontend checkpoint evidence
 
-R01–R11 now have a working browser interface. The [browser suite](../e2e/workspace.spec.js) verifies the report-to-resolution journey and checks the dashboard against seeded MongoDB records. R12–R15 have local regression, build and lint evidence in the [test ledger](TESTING.md). R16 records four genuine extension activities. The final QA activity, release CI and public repository handoff remain open.
+R01–R11 now have a working browser interface. The [browser suite](../e2e/workspace.spec.js) verifies the report-to-resolution journey and checks the dashboard against seeded MongoDB records. R12–R15 have local regression, build and lint evidence in the [test ledger](TESTING.md). R16 records all five genuine extension activities. Release CI and public repository handoff remain open.
 
 ## Assessment rubric
 
@@ -56,7 +56,7 @@ The test IDs refer to [the test catalog](TESTING.md). P2–P5 refer to the [road
 | R13 | MongoDB design and verification | Inspect actual indexes, verify persistence across restart, role references, event rollback, and replica-set access with synthetic data. T04, T09. | P2–P5 | Designed |
 | R14 | Unit, API and end-to-end testing | Exercise domain invariants, HTTP with a real transaction-capable database, and browser workflows. Record executed commands and limitations. T02–T09. | P2–P5 | Designed |
 | R15 | Engineering quality and supply chain | Pin compatible dependencies in one lockfile. Verify lint, formatting, production build, audits and GitHub Actions once a verified remote exists. T01, T10. | P2–P5 | Designed |
-| R16 | Mandatory CodeZero evidence | Log five distinct actual extension sessions with task, prompt, contribution, changed files, verification, checks and outcome. [Evidence log](CODEZERO-LOG.md). | P1–P5 | Activities 1–4 verified · 4/5 |
+| R16 | Mandatory CodeZero evidence | Log five distinct actual extension sessions with task, prompt, contribution, changed files, verification, checks and outcome. [Evidence log](CODEZERO-LOG.md). | P1–P5 | Activities 1–5 verified · 5/5 |
 | R17 | Local repo, public GitHub repo and documentation | Local design baseline exists. Before submission verify public URL, meaningful history, clean-clone setup, screenshots/demo and documented limitations. T10. | P1, P5 | Prepared locally · public delivery pending |
 | R18 | Independent understanding | Candidate walks through one resolution request and explains a rejected stale edit, their judgment on an actual AI suggestion, and the metric denominator using evidence. | P1, P5 | Prompts prepared · walkthrough pending |
 

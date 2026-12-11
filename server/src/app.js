@@ -15,7 +15,18 @@ import * as schema from './inputs.js'
 import * as view from './views.js'
 import { report, mutate, analytics } from './incidents.js'
 const token = () => randomBytes(32).toString('hex')
+// Keep password verification work comparable for unknown and known accounts.
+const dummyHash = await argon2.hash(randomBytes(32), { type: argon2.argon2id })
 const ok = (res, data, status = 200) => res.status(status).json({ data })
+async function persistSession(req) {
+  try {
+    await promisify(req.session.save.bind(req.session))()
+  } catch (error) {
+    // Keep the response from issuing a cookie or retrying a failed store write.
+    req.session = null
+    throw error
+  }
+}
 function limit(max) {
   return rateLimit({
     windowMs: 60000,
@@ -45,8 +56,18 @@ export function application({
   afterRead,
   bootstrapMax = 60,
 }) {
-  if (!secret || secret.length < 32 || new URL(origin).origin !== origin)
+  if (!origin && !production) origin = 'http://localhost:5173'
+  const url = URL.parse(origin)
+  if (
+    typeof secret !== 'string' ||
+    secret.length < 32 ||
+    !url ||
+    url.origin !== origin ||
+    !(url.protocol === 'https:' || (!production && url.protocol === 'http:'))
+  )
     throw Error('Invalid server configuration')
+  const accountAllowed = (user) =>
+    user && !(production && user.email.endsWith('@incidentops.example'))
   const app = express(),
     api = express.Router()
   const cookieName = 'incidentops.sid'
@@ -60,11 +81,21 @@ export function application({
   }
   app.set('query parser', 'simple')
   app.disable('x-powered-by')
-  app.use(helmet(), (req, res, next) => {
-    res.locals.id = randomUUID()
-    res.set('Cache-Control', 'no-store')
-    next()
-  })
+  const localHttp =
+    url.protocol === 'http:' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: { upgradeInsecureRequests: localHttp ? null : [] },
+      },
+    }),
+    (req, res, next) => {
+      res.locals.id = randomUUID()
+      res.set('Cache-Control', 'no-store')
+      next()
+    },
+  )
   app.use('/api/v1', api)
   api.use((req, res, next) => {
     const path = req.path.replace(/\/$/, '').toLowerCase()
@@ -94,11 +125,19 @@ export function application({
     }),
   )
   api.use(async (req, res, next) => {
-    if (req.session.until && req.session.until <= Date.now())
+    const { userId, csrf, until } = req.session
+    if (
+      (userId || csrf) &&
+      (!Number.isSafeInteger(until) || until <= Date.now())
+    )
       await promisify(req.session.regenerate.bind(req.session))()
     req.user = req.session.userId
       ? await User.findById(req.session.userId)
       : null
+    if (req.session.userId && !accountAllowed(req.user)) {
+      await promisify(req.session.regenerate.bind(req.session))()
+      req.user = null
+    }
     if (!req.user && !['/auth/session', '/auth/login'].includes(req.path))
       throw new Fault(401, 'AUTH_REQUIRED')
     if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -113,9 +152,12 @@ export function application({
     }
     next()
   })
-  api.get('/auth/session', (req, res) => {
-    req.session.csrf ??= token()
-    req.session.until ??= Date.now() + 600000
+  api.get('/auth/session', async (req, res) => {
+    if (!req.session.csrf) {
+      req.session.csrf = token()
+      req.session.until ??= Date.now() + 600000
+      await persistSession(req)
+    }
     ok(res, { user: view.profile(req.user), csrfToken: req.session.csrf })
   })
   api.post('/auth/login', async (req, res) => {
@@ -123,11 +165,11 @@ export function application({
     const user = await User.findOne({ email: body.email }).select(
       '+passwordHash',
     )
-    if (
-      !user ||
-      (production && user.email.endsWith('@incidentops.example')) ||
-      !(await argon2.verify(user.passwordHash, body.password))
+    const matches = await argon2.verify(
+      user?.passwordHash ?? dummyHash,
+      body.password,
     )
+    if (!matches || !accountAllowed(user))
       throw new Fault(401, 'INVALID_CREDENTIALS')
     await promisify(req.session.regenerate.bind(req.session))()
     Object.assign(req.session, {
@@ -136,6 +178,7 @@ export function application({
       until: Date.now() + 28800000,
     })
     req.session.cookie.maxAge = 28800000
+    await persistSession(req)
     ok(res, { user: view.profile(user), csrfToken: req.session.csrf })
   })
   api.post('/auth/logout', async (req, res) => {

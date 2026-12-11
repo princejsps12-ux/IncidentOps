@@ -99,3 +99,30 @@ At baseline, Chromium screenshots showed the clipped sidebar brand at 820 px and
 The detail editor now shares its page's service and assignee lists and uses the confirmed write response as the displayed incident revision. The activity list still refreshes from the API. The browser request check observed one GET each for the service list, assignee list and incident detail across opening and saving the editor. If another session saves a newer revision in the meantime, the version check still triggers a fresh read for conflict review.
 
 Firefox, Safari and assistive-technology testing remain open. CodeZero activity 5 is reserved for release QA.
+
+## Release QA · December 11, 2026
+
+Baseline `175a512`, macOS arm64, Node 24.22.0, npm 11.19.1, pinned Docker MongoDB replica set, isolated synthetic databases. The [Activity 5 entry](CODEZERO-LOG.md#activity-5--release-security-and-regression-review--december-11-2026-ist) records the extension review. The following results came from independent local checks.
+
+| Area | Finding and evidence |
+| --- | --- |
+| Authentication and sessions | Fixed invalid deadlines, production reuse of demo sessions, and the skipped Argon2 verification for unknown accounts. Known and unknown emails both invoked verification and returned the same generic 401. Login rotated the session ID. Supplying the original cookie after logout returned 401. Forced session-store writes to fail during bootstrap and login. Both returned an opaque 500 before sending a cookie or success data. |
+| Authorization and CSRF | Reviewed session user/role lookup and admin-only catalog mutations. The HTTP suite denied anonymous reads and engineer catalog writes. A disallowed origin with a valid admin token left the catalog unchanged. A pre-login token failed after login. |
+| Input and data exposure | Reviewed strict body/query schemas, 32 KiB parser limit, bounded paging, server-built Mongo filters, explicit profile/list projections and React text rendering. HTTP checks covered private field omission and error redaction. Tracked-file checks found only the blank-secret environment template among environment/key/log filenames and no matches for the checked credential patterns. |
+| Database consistency | The real MongoDB suite exercised duplicate report submissions, both revision race orders, and transaction rollback on event-insert or response-reference failures. |
+| Production configuration | Production now requires a canonical HTTPS origin. The trusted-peer test checked Secure, HttpOnly, SameSite=Lax and Path=/ cookie attributes and production CSP. Untrusted peers received no secure cookie. |
+| Supply chain and Vite | Both npm audits reported zero known vulnerabilities. Migrated automatic JSX to Vite 8's Oxc setting. The build retained four dependency notices from React Router and Lucide about `use client`. This bundle runs entirely in the browser. Dependencies and warning visibility were preserved. [Vite migration guide](https://vite.dev/guide/migration.html#javascript-transforms-by-oxc) · [React directive semantics](https://react.dev/reference/rsc/use-client) |
+
+| Executed check | Result |
+| --- | --- |
+| `npm test` | 19 passed, zero failed or skipped. |
+| `npm run test:browser` | All 10 Chromium regressions passed. |
+| Targeted Playwright runs | Firefox 159 passed 3/3. WebKit 27.2 passed all three after the corrections below. Scope covered responsive keyboard navigation, queue recovery and accessible validation, and the two-role report-to-resolution journey. |
+| `npm run lint`, `npm run format:check`, `npm run build` | All passed. Express served the built client for all browser checks. |
+| `npm audit`, `npm audit --omit=dev` | Both passed with zero known vulnerabilities. |
+
+To reproduce the three targeted cases, install the pinned engines with `npx playwright install firefox webkit`. Run `npm run test:browser -- --browser=firefox --grep 'dashboard renders|queue recovers|admin catalog'` and repeat with `--browser=webkit`.
+
+All three WebKit cases initially stopped before the email field rendered. Removing the CSP upgrade directive for HTTP loopback origins restored the local preview. The production header regression passed separately. Two WebKit workflows then passed. The third exposed a platform-specific test assumption. On a minimal macOS WebKit page, Tab moved off the controls while Option-Tab focused the next button. The affected keyboard case passed with Option-Tab and the original focus assertions. ESLint and Prettier passed again on the three files changed during browser verification. It checked the visible outline, drawer focus wrap, Escape and focus return, route focus, and 390/820 px overflow. The validation case checked the focused error and accessible field description. [Apple keyboard shortcuts](https://support.apple.com/guide/safari/keyboard-shortcuts-and-gestures-cpsh003/mac)
+
+Actual Safari and screen-reader use remain unverified. Clean-checkout verification of this release commit and hosted CI remain submission-phase checks.

@@ -49,6 +49,7 @@ async function login(page, admin = false) {
 }
 test('dashboard renders seeded data at three widths and mobile navigation works by keyboard', async ({
   page,
+  browserName,
 }, testInfo) => {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -84,7 +85,12 @@ test('dashboard renders seeded data at three widths and mobile navigation works 
     fullPage: true,
   })
   const menu = page.getByRole('button', { name: 'Open navigation' })
-  await page.getByRole('link', { name: 'Skip navigation' }).press('Tab')
+  // macOS WebKit uses Option-Tab to include every interactive control.
+  const nextControl =
+    browserName === 'webkit' && process.platform === 'darwin'
+      ? 'Alt+Tab'
+      : 'Tab'
+  await page.getByRole('link', { name: 'Skip navigation' }).press(nextControl)
   await expect(menu).toBeFocused()
   await expect(menu).toHaveCSS('outline-style', 'solid')
   await page.keyboard.press('Enter')
