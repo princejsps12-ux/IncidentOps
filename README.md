@@ -4,6 +4,12 @@ IncidentOps gives an on-call team a shared answer to three questions during a se
 
 **Frigga Cloud technical assessment** · [Watch the captioned demo (MP4)](docs/demo/incident-workflow.mp4) · [Follow the walkthrough](docs/DEMO.md) · [Read the verification ledger](docs/TESTING.md#release-qa--december-11-2026)
 
+## Live Demo
+
+[https://incidentops-5yrq.onrender.com](https://incidentops-5yrq.onrender.com)
+
+Hosted on Render (Free tier) with MongoDB Atlas (M0). The free instance spins down after inactivity, so the first request after a quiet period can take up to a minute. Accounts are provisioned directly in the database; there is no public sign-up, and no credentials are published in this repository.
+
 ## Screenshots
 
 ![Operations overview showing four active incidents, one resolved incident, a 40-minute mean time to resolve and the recent queue](docs/screenshots/overview-desktop.png)
