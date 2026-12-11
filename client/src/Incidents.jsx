@@ -191,7 +191,8 @@ export function Detail() {
     [editing, edit] = useState(false),
     [msg, say] = useState(''),
     [error, fail] = useState(''),
-    [note, write] = useState(''),
+    [notes, setNotes] = useState({}),
+    [staleTarget, setStaleTarget] = useState(null),
     [busy, lock] = useState(false)
   const doc = useRead('/incidents/' + id, rev),
     history = useRead(
@@ -203,6 +204,7 @@ export function Detail() {
   const d = doc.data
   if (!d) return <Pending error={doc.error} />
   const next = states[states.indexOf(d.status) + 1]
+  const note = notes[next] || ''
   function refresh() {
     reload((v) => v + 1)
     setPage(1)
@@ -218,11 +220,13 @@ export function Detail() {
         to: next,
         ...(note.trim() ? { note: note.trim() } : {}),
       })
-      write('')
+      setNotes({})
+      setStaleTarget(null)
       say('Status updated.')
       refresh()
     } catch (e) {
       if (e.code === 'STALE_VERSION') {
+        setStaleTarget(next)
         fail(
           'The incident changed. Review its latest status before submitting again.',
         )
@@ -260,6 +264,11 @@ export function Detail() {
       />
       <Notice>{msg}</Notice>
       <Notice error>{error}</Notice>
+      {staleTarget && staleTarget !== next && notes[staleTarget] && (
+        <p className="notice prose">
+          Previous draft for {cap(staleTarget)}: {notes[staleTarget]}
+        </p>
+      )}
       {editing ? (
         <IncidentForm
           initial={d}
@@ -317,7 +326,9 @@ export function Detail() {
                         maxLength={1000}
                         required={next !== 'investigating'}
                         value={note}
-                        onChange={(e) => write(e.target.value)}
+                        onChange={(e) =>
+                          setNotes({ ...notes, [next]: e.target.value })
+                        }
                       />
                     </label>
                     <button className="primary" disabled={busy}>

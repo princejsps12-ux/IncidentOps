@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID, randomBytes } from 'node:crypto'
 import mongoose from 'mongoose'
 import request from 'supertest'
-import { connect, localUri, Event, Incident } from '../src/models.js'
+import { connect, localUri, Event, Incident, Service } from '../src/models.js'
 import { application } from '../src/app.js'
 import { seed } from '../src/seed.js'
 import { states, transition } from '../src/lifecycle.js'
@@ -32,6 +32,7 @@ async function login(email, password) {
     agent,
     user: auth.body.data.user,
     old: bootstrap.body.data.csrfToken,
+    cookie: auth.headers['set-cookie'][0].split(';')[0],
     write: (method, path, body) =>
       send(method, path, body, auth.body.data.csrfToken),
   }
@@ -428,4 +429,62 @@ test('local synthetic credentials cannot establish a production session', async 
     .set('X-CSRF-Token', bootstrap.body.data.csrfToken)
     .send({ email: engineer.user.email, password: passwords.engineer })
     .expect(401)
+})
+
+test('response reference failure rolls back both create and transition', async (t) => {
+  const { id, path } = await monitoring()
+  const input = { ...body(), title: 'Unique reference failure probe' }
+  t.mock.method(Service, 'find', () => {
+    throw new Error('synthetic response reference read failure')
+  })
+  await engineer.write('post', '/incidents', input).expect(500)
+  assert.equal(await Incident.countDocuments({ reportKey: input.reportKey }), 0)
+  assert.equal(
+    await Event.countDocuments({
+      'changes.title.after': input.title,
+      kind: 'created',
+    }),
+    0,
+  )
+  await engineer
+    .write('post', path + '/transitions', {
+      expectedVersion: 4,
+      to: 'resolved',
+      note: 'Recovery verified',
+    })
+    .expect(500)
+  const stored = await Incident.findById(id)
+  assert.equal(stored.version, 4)
+  assert.equal(stored.status, 'monitoring')
+  assert.equal(await Event.countDocuments({ incidentId: id }), 4)
+})
+
+test('absolute session expiry returns 401 while a valid cookie still loads the session', async () => {
+  const { cookie, user } = await login(engineer.user.email, passwords.engineer)
+  await request(app)
+    .get(prefix + '/services')
+    .set('Cookie', cookie)
+    .expect(200)
+  const sessions = mongoose.connection.db.collection('sessions')
+  const sid = decodeURIComponent(cookie.split('=')[1]).slice(2).split('.')[0]
+  const row = await sessions.findOne({ _id: sid })
+  assert.ok(row.expires > new Date())
+  const session = JSON.parse(row.session)
+  assert.equal(session.userId, user.id)
+  session.until = Date.now() - 1
+  await sessions.updateOne(
+    { _id: sid },
+    { $set: { session: JSON.stringify(session) } },
+  )
+  const expired = await request(app)
+    .get(prefix + '/services')
+    .set('Cookie', cookie)
+    .expect(401)
+  assert.equal(expired.body.error.code, 'AUTH_REQUIRED')
+  const bootstrap = await request(app)
+    .get(prefix + '/auth/session')
+    .set('Cookie', cookie)
+    .expect(200)
+  assert.equal(bootstrap.body.data.user, null)
+  assert.ok(bootstrap.body.data.csrfToken)
 })

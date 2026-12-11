@@ -221,17 +221,17 @@ export function application({
       schema.parse(schema.create, req.body),
       req.user.id,
     )
-    ok(res, await detail(result.id), result.created ? 201 : 200)
+    ok(res, result.detail, result.created ? 201 : 200)
   })
   function change(shape) {
     return async (req, res) => {
-      const doc = await mutate(
+      const result = await mutate(
         req.params.id,
         schema.parse(shape, req.body),
         req.user.id,
         { afterRead },
       )
-      ok(res, view.incident(await doc.populate(view.joins)))
+      ok(res, result)
     }
   }
   api.patch('/incidents/:id', change(schema.edit))

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import { createHash } from 'node:crypto'
+import { incident, joins } from './views.js'
 import { User, Service, Incident, Event } from './models.js'
 import {
   Fault,
@@ -25,6 +26,13 @@ async function references(fields, session) {
 }
 function atomic(existing, work) {
   return existing ? work(existing) : mongoose.connection.transaction(work)
+}
+async function responseDetail(doc, session) {
+  // The driver requires operations within a transaction to run sequentially.
+  for (const join of joins) {
+    await doc.populate({ ...join, options: { session } })
+  }
+  return incident(doc)
 }
 export async function report(input, actor, now = new Date(), existing) {
   const { reportKey, ...fields } = input
@@ -71,14 +79,18 @@ export async function report(input, actor, now = new Date(), existing) {
         ],
         { session },
       )
-      return { id: doc.id, created: true }
+      return {
+        id: doc.id,
+        created: true,
+        detail: await responseDetail(doc, session),
+      }
     })
   } catch (e) {
     if (existing || e.code !== 11000 || !e.keyPattern?.reportKey) throw e
     const prior = await Incident.findOne(key)
     if (prior?.fingerprint !== fingerprint)
       throw new Fault(409, 'REPORT_KEY_REUSED')
-    return { id: prior.id, created: false }
+    return { id: prior.id, created: false, detail: await responseDetail(prior) }
   }
 }
 export async function mutate(
@@ -125,7 +137,7 @@ export async function mutate(
       ],
       { session },
     )
-    return doc
+    return responseDetail(doc, session)
   })
 }
 export async function analytics() {
