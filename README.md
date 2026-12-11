@@ -115,7 +115,7 @@ npm run test:browser -- --browser=firefox --grep 'dashboard renders|queue recove
 npm run test:browser -- --browser=webkit --grep 'dashboard renders|queue recovers|admin catalog'
 ```
 
-[Executed checks and limitations](docs/TESTING.md) · [Backend tests](server/test/backend.test.js) · [Browser tests](e2e/workspace.spec.js)
+[Clean-checkout results](docs/TESTING.md#submission-rehearsal--december-11-2026) · [CI workflow](.github/workflows/ci.yml) · [Backend tests](server/test/backend.test.js) · [Browser tests](e2e/workspace.spec.js)
 
 ## Five Frigga CodeZero activities
 
@@ -135,4 +135,4 @@ All five reviews took place in the Frigga CodeZero VS Code extension. The indepe
 
 The application serves one trusted team. Resolution is terminal, search is word-based and analytics cover all time. Supporting reopened incidents would require deciding how a second recovery period contributes to the mean. Multiple server instances would need shared rate limiting.
 
-Actual Safari and screen-reader use remain unverified. The local replica set covers MongoDB acceptance. Hosted operation, including Atlas if chosen, needs its own validation. The final clean-checkout rehearsal, hosted CI and public submission are outstanding. [Assessment matrix](docs/REQUIREMENTS.md) · [Release handoff](docs/ROADMAP.md)
+Actual Safari and screen-reader use remain unverified. The local replica set covers MongoDB acceptance. Hosted operation, including Atlas if chosen, needs its own validation. [Assessment matrix](docs/REQUIREMENTS.md) · [Release handoff](docs/ROADMAP.md)

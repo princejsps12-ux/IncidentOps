@@ -121,3 +121,13 @@ Rebuilt the client with `npm run build` at application revision `747dbac`. Recor
 The captioned H.264 recording runs for 45.2 seconds. The six existing screenshot captures still match the seeded application. The release test and audit counts above come from their recorded runs.
 
 Package checks resolved 56 repository links and heading anchors across nine Markdown files. The route table matched all 14 Express method/path pairs, and the setup guide covered all eight template environment variables. A documentation scan found no matching credential patterns, private home paths or non-fixture email addresses. The PNG files contained only image data and required PNG structure. The MP4 decoded through its final frame and contained one video stream, standard container tags and an encoder tag.
+
+## Submission rehearsal · December 11, 2026
+
+An independent clone of `489fc1a` started with no dependencies or `.env`. On macOS arm64, Node 24.22.0 and npm 11.19.1, `docker compose up -d --wait` confirmed the pinned MongoDB replica set was healthy. `npm ci`, lint, formatting and the build passed. Both npm advisory checks reported zero known vulnerabilities. npm reported install-script policy notices and Vite reported its four dependency module-directive notices.
+
+`npm test` passed 19 cases and `npm run test:browser` passed all 10 Chromium cases, including the two-role report-to-resolution journey, stale edits, history and metrics. The startup smoke check seeded a disposable database twice through the application's seed function, then verified both role sign-ins through Vite and an engineer sign-in and a nested route through the built Express preview. It used freshly generated local secrets and removed the disposable database afterward.
+
+Gitleaks scanned all 17 existing commits and found no secrets. A separate review checked historical paths, blobs and commit metadata. The README rendered in a local GitHub-flavored Markdown preview. Repository links and anchors resolved, six screenshots decoded, and the 45.2-second captioned demonstration decoded through its final frame.
+
+The [GitHub Actions workflow](../.github/workflows/ci.yml) passed `actionlint`. It uses one Ubuntu job for the locked install, lint, formatting, build, replica-set backend suite and Chromium workflows. Anonymous access and the hosted CI result are verified after publication.
