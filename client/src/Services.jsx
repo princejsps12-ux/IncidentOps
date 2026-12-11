@@ -16,6 +16,7 @@ export function Services({ admin }) {
   }
   async function save(e) {
     e.preventDefault()
+    if (busy) return
     lock(true)
     fail('')
     try {
@@ -51,6 +52,7 @@ export function Services({ admin }) {
           admin && (
             <button
               className="primary"
+              disabled={busy}
               onClick={() => open({ name: '', description: '', key: '' })}
             >
               <Plus size={16} />
@@ -72,7 +74,7 @@ export function Services({ admin }) {
                   : 'Description'}
               <input
                 required={k !== 'description'}
-                disabled={k === 'key' && Boolean(item.id)}
+                disabled={busy || (k === 'key' && Boolean(item.id))}
                 maxLength={{ name: 80, key: 16, description: 500 }[k]}
                 pattern={
                   k === 'key' ? '[A-Za-z][A-Za-z0-9\\-]{1,15}' : undefined
@@ -87,7 +89,7 @@ export function Services({ admin }) {
             <button className="primary" disabled={busy}>
               Save service
             </button>
-            <button type="button" onClick={() => set(null)}>
+            <button type="button" disabled={busy} onClick={() => set(null)}>
               Cancel
             </button>
           </div>
@@ -106,7 +108,9 @@ export function Services({ admin }) {
               <h2>{s.name}</h2>
               <p>{s.description || 'No description provided.'}</p>
               {admin && (
-                <button onClick={() => open({ ...s })}>Edit service</button>
+                <button disabled={busy} onClick={() => open({ ...s })}>
+                  Edit service
+                </button>
               )}
             </article>
           ))

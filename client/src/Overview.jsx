@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigationType, useSearchParams } from 'react-router-dom'
 import { useState } from 'react'
 import {
   Activity,
@@ -152,8 +152,18 @@ export function Dashboard() {
   )
 }
 export function Queue() {
-  const [params, set] = useSearchParams(),
-    [q, search] = useState(params.get('q') || '')
+  const [params, set] = useSearchParams()
+  const navigationType = useNavigationType()
+  const appliedSearch = params.get('q') || ''
+  const [draft, setDraft] = useState({ appliedSearch, text: appliedSearch })
+  // History restores the URL's search. A pending search navigation can
+  // finish after the user has already started typing the next search.
+  if (draft.appliedSearch !== appliedSearch) {
+    const restore =
+      navigationType === 'POP' || draft.text === draft.appliedSearch
+    setDraft({ appliedSearch, text: restore ? appliedSearch : draft.text })
+  }
+  const search = draft.text
   const services = useRead('/services'),
     people = useRead('/users/assignees')
   const query = new URLSearchParams(params)
@@ -162,7 +172,8 @@ export function Queue() {
   function update(key, value) {
     const n = new URLSearchParams(params)
     if (key !== 'q') {
-      if (q.trim()) n.set('q', q.trim())
+      const term = search.trim()
+      if (term) n.set('q', term)
       else n.delete('q')
     }
     if (value) n.set(key, value)
@@ -204,16 +215,18 @@ export function Queue() {
             className="search"
             onSubmit={(e) => {
               e.preventDefault()
-              update('q', q.trim())
+              update('q', search.trim())
             }}
           >
             <Search size={17} />
             <input
               aria-label="Search incidents"
               maxLength={80}
-              value={q}
+              value={search}
+              onChange={(event) =>
+                setDraft({ appliedSearch, text: event.target.value })
+              }
               placeholder="Search incidents by keyword"
-              onChange={(e) => search(e.target.value)}
             />
             <button>Search</button>
           </form>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   BrowserRouter,
@@ -101,23 +101,31 @@ function App() {
     [menu, toggle] = useState(false),
     [attempt, retry] = useState(0)
   const { pathname, state } = useLocation()
+  const applySession = useEffectEvent((nextUser, recovered) => {
+    const changedAccount = user && nextUser && user.id !== nextUser.id
+    setUser(nextUser)
+    fail('')
+    if (changedAccount) say('Account changed. Previous drafts were cleared.')
+    else if (recovered)
+      say(
+        nextUser
+          ? 'Session refreshed. Try your action again.'
+          : 'Your session expired. Sign in again.',
+      )
+  })
   useEffect(() => {
     let alive = true
+    let refreshing = false
     async function refresh(e) {
+      if (refreshing) return
+      refreshing = true
       try {
         const { data } = await api('/auth/session')
-        if (alive) {
-          setUser(data.user)
-          fail('')
-          if (e)
-            say(
-              data.user
-                ? 'Session refreshed. Try your action again.'
-                : 'Your session expired. Sign in again.',
-            )
-        }
+        if (alive) applySession(data.user, Boolean(e))
       } catch (err) {
         if (alive) fail(err.message)
+      } finally {
+        refreshing = false
       }
     }
     refresh()
@@ -180,7 +188,7 @@ function App() {
         ? 'Incident queue'
         : 'Overview'
   return (
-    <div className="workspace">
+    <div className="workspace" key={user.id}>
       <a className="skip" href="#main">
         Skip navigation
       </a>

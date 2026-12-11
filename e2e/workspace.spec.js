@@ -49,7 +49,7 @@ async function login(page, admin = false) {
 }
 test('dashboard renders seeded data on desktop and mobile', async ({
   page,
-}) => {
+}, testInfo) => {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await login(page)
@@ -59,7 +59,7 @@ test('dashboard renders seeded data on desktop and mobile', async ({
   )
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({
-    path: 'docs/screenshots/overview-desktop.png',
+    path: testInfo.outputPath('overview-desktop.png'),
     fullPage: true,
   })
   await page.setViewportSize({ width: 390, height: 844 })
@@ -69,7 +69,7 @@ test('dashboard renders seeded data on desktop and mobile', async ({
     ),
   ).toBeTruthy()
   await page.screenshot({
-    path: 'docs/screenshots/overview-mobile.png',
+    path: testInfo.outputPath('overview-mobile.png'),
     fullPage: true,
   })
   await page.getByLabel('Open navigation').click()
@@ -229,4 +229,138 @@ test('form recovers from token rotation in another tab without replaying a write
   await expect(
     page.getByRole('heading', { name: 'Webhook delivery' }),
   ).toBeVisible()
+})
+
+test('a cross-tab account change discards the prior account’s report draft', async ({
+  page,
+  context,
+}) => {
+  await login(page)
+  await page.getByRole('link', { name: 'Report incident' }).first().click()
+  await page
+    .getByLabel('Incident title')
+    .fill('Private draft for the original account')
+  await page
+    .getByLabel('Description')
+    .fill('This report belongs to the original account.')
+  await page
+    .getByRole('combobox', { name: 'Service', exact: true })
+    .selectOption({ label: 'Payout worker' })
+  const other = await context.newPage()
+  await other.goto(origin)
+  await other.getByLabel('Sign out').click()
+  await login(other, true)
+  await page.getByRole('button', { name: 'Create incident' }).click()
+  await expect(
+    page.getByRole('link', { name: 'Manage services' }),
+  ).toBeVisible()
+  await expect(page.getByLabel('Incident title')).toHaveValue('')
+})
+
+test('a stale Monitoring draft is retained separately from the new recovery note', async ({
+  page,
+  browser,
+}) => {
+  await login(page)
+  await page.getByRole('link', { name: 'Transfer retries elevated' }).click()
+  const context = await browser.newContext()
+  try {
+    const other = await context.newPage()
+    await login(other, true)
+    await other.goto(page.url())
+    await page
+      .getByLabel('Investigation note')
+      .fill('Draft for monitoring only')
+    await other
+      .getByLabel('Investigation note')
+      .fill('Monitoring began after the fix')
+    await other.getByRole('button', { name: 'Move to Monitoring' }).click()
+    await expect(
+      other.getByText('Moved to Monitoring', { exact: true }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Move to Monitoring' }).click()
+    await expect(
+      page.getByText(
+        'Previous draft for Monitoring: Draft for monitoring only',
+      ),
+    ).toBeVisible()
+    await expect(page.getByLabel('Recovery note')).toHaveValue('')
+    await expect(
+      page.getByRole('heading', { name: 'Activity timeline' }),
+    ).toBeVisible()
+    await expect(page.locator('.timeline li')).toHaveCount(4)
+    await page.getByRole('button', { name: 'Move to Resolved' }).click()
+    await expect(page.getByLabel('Recovery note')).toBeFocused()
+    await expect(page.locator('.timeline li')).toHaveCount(4)
+  } finally {
+    await context.close()
+  }
+})
+
+test('slow catalog writes keep other editors closed until the save completes', async ({
+  page,
+}) => {
+  await login(page, true)
+  await page.getByRole('link', { name: 'Manage services' }).click()
+  const edit = (name) =>
+    page
+      .locator('article')
+      .filter({ has: page.getByRole('heading', { name, exact: true }) })
+      .getByRole('button', { name: 'Edit service' })
+  await edit('Identity gateway').click()
+  await page.getByLabel('Description').fill('Updated gateway description')
+  const saved = Promise.withResolvers()
+  const release = Promise.withResolvers()
+  await page.route('**/api/v1/services/*', async (route) => {
+    const response = await route.fetch()
+    saved.resolve(response.status())
+    await release.promise
+    await route.fulfill({ response })
+  })
+  try {
+    await page.getByRole('button', { name: 'Save service' }).click()
+    await expect(edit('Payout worker')).toBeDisabled()
+    await expect(
+      page.getByRole('button', { name: 'Add service' }),
+    ).toBeDisabled()
+    expect(await saved.promise).toBe(200)
+  } finally {
+    release.resolve()
+  }
+  await expect(page.getByText('Service saved.')).toBeVisible()
+  await edit('Payout worker').click()
+  await expect(page.getByLabel('Service name')).toHaveValue('Payout worker')
+})
+
+test('browser Back restores queue input, rows and subsequent filters', async ({
+  page,
+}) => {
+  await login(page)
+  await page.getByRole('link', { name: 'Incident queue', exact: true }).click()
+  const query = page.getByLabel('Search incidents')
+  for (const [term, title, count] of [
+    ['payout', 'Payout batch delayed', 2],
+    ['session', 'Session validation slow', 1],
+  ]) {
+    await query.press('ControlOrMeta+a')
+    await query.pressSequentially(term)
+    await expect(query).toHaveValue(term)
+    await page.getByRole('button', { name: 'Search', exact: true }).click()
+    await expect(page).toHaveURL(new RegExp('q=' + term))
+    await expect(page.locator('tbody tr')).toHaveCount(count)
+    await expect(page.getByRole('link', { name: title })).toBeVisible()
+  }
+  await page.goBack()
+  await expect(query).toHaveValue('payout')
+  await expect(
+    page.getByRole('link', { name: 'Payout batch delayed' }),
+  ).toBeVisible()
+  await page
+    .getByRole('combobox', { name: 'Status', exact: true })
+    .selectOption('open')
+  await expect(page).toHaveURL(/q=payout&status=open/)
+  await expect(
+    page.getByRole('link', { name: 'Payout batch delayed' }),
+  ).toBeVisible()
+  await expect(page.locator('tbody tr')).toHaveCount(1)
 })
