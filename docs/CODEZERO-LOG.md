@@ -13,11 +13,11 @@ The signed-in Frigga CodeZero VS Code extension (`frigga.code0` 2.3.0) opened th
 | CodeZero contribution | Independent check and disposition |
 | --- | --- |
 | Require consistent terminal timestamps and a recovery event, including for seeded records. Give stale revisions precedence over the terminal-state error. | R06–R09 require history and reproducible metrics. The baseline lifecycle required a note, but the collection definitions allowed a null timestamp and optional note without specifying the seed invariant. Accepted. Updated ARCHITECTURE, API and tests T04/T09. |
-| Explicitly set the anonymous session cookie before login, then test the old and new tokens on the first authenticated write. | Compared the two auth routes with R02/R12 and T02. The baseline specified a token in JSON and cookie rotation at login but left the first cookie implicit. Accepted. Updated the HTTP contract and T02. This was a contract inspection. The HTTP test awaits implementation. |
+| Explicitly set the anonymous session cookie before login, then test the old and new tokens on the first authenticated write. | Compared the two auth routes with R02/R12 and T02. The baseline specified a token in JSON and cookie rotation at login but left the first cookie implicit. Accepted. Updated the HTTP contract and T02. This was a contract inspection. The later HTTP suite exercised the token rotation. |
 | Prove a two-collection commit and abort early, using a disposable replica set. CodeZero suggested MongoMemoryReplSet or a dedicated test URI. | Verified that the Docker daemon was reachable with permission. Used an isolated Docker replica set and independently ran the fixture in TESTING. This removes the local binary download from the critical path. Atlas and application integration remain separate checks. |
 | Keep a count table, mean and sample size, deferring trend charts if needed. | Confirmed R09 requires the metrics and the optional-scope table already defers trends. Retained that scope and the stale-write and rollback tests. |
 
-**Executed checks and outcome.** CodeZero reported a document review and tool availability checks. The independent verification used `git status --short --branch` to check the review left the baseline clean, `docker version` to confirm daemon access, and `mongosh` for the replica-set test. An initial shell assertion helper was unavailable after initiation. A separate hello command confirmed the primary. All three fixture checks passed, and the disposable container was stopped. The [test ledger](TESTING.md) preserves commands, results and limitations. The checkpoint commit contains the resulting docs and fixture. The December 12 target was requested by the candidate.
+**Executed checks and outcome.** CodeZero reported a document review and tool availability checks. The independent verification used `git status --short --branch` to check the review left the baseline clean, `docker version` to confirm daemon access, and `mongosh` for the replica-set test. An initial shell assertion helper was unavailable after initiation. A separate hello command confirmed the primary. All three fixture checks passed, and the disposable container was stopped. The [test ledger](TESTING.md#checkpoint-1-database-evidence--december-10) identifies the historical fixture and its commit. The checkpoint commit contains the resulting docs and fixture. The December 12 target was requested by the candidate.
 
 ## Activity 2 · lifecycle implementation and concurrency · December 10, 2026, 8:09 PM IST
 
@@ -70,20 +70,4 @@ Frigga CodeZero 2.3.0 (`frigga.code0`) completed the VS Code chat **Review produ
 | P1. Production accepted the development HTTP origin. Missing or empty configuration fell back to localhost, so the public HTTPS frontend could start and then fail every write. The proxy test also used HTTP. | Traced the fallback in `start.js` and the canonicalization-only check in `app.js`. Accepted. Development retains its local default. Production now requires an explicit canonical HTTPS origin. The backend test rejects missing, empty, HTTP and path-bearing values and boots with a valid HTTPS origin. |
 | P2. A stored session with a user ID and a missing, null or zero deadline could pass the truthiness check. | Confirmed the user lookup followed that guard. Accepted. In `backend.test.js`, retained a signed cookie and a live MongoDB store row for each expired, missing, null, zero and nonnumeric deadline. Each protected read returned 401 and the next bootstrap was anonymous. |
 
-Both fixes and regressions are in the release QA commit containing this entry. The independent `npm test` run passed 19/19. The [release test ledger](TESTING.md#release-qa--december-11-2026) records the additional audit and browser findings.
-
-## Record each completed interaction
-
-Append one entry per real session. Use dates and times in IST. If a prompt or screenshot contains a secret, redact it and label the redaction. Keep evidence safe for the eventual public repository.
-
-```text
-Activity number, date/time and task
-Extension ID/version and selected connection
-Actual prompt submitted (verbatim, mark any redactions)
-What CodeZero actually returned or contributed
-Candidate decision and reasoning, including any rejected advice
-Files affected and commit reference, or design-only outcome
-Independent verification performed
-Commands/checks actually executed and their observed results
-Final outcome and any remaining issue
-```
+Both fixes and regressions are in release QA commit `747dbac`. The independent `npm test` run passed 19/19. The [release test ledger](TESTING.md#release-qa--december-11-2026) records the additional audit and browser findings.
