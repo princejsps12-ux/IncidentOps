@@ -319,6 +319,11 @@ test('expired session returns to sign-in and restores a protected route', async 
   context,
 }) => {
   await login(page)
+  // Let both dashboard reads finish before the catalog request tests expiry.
+  await expect(
+    page.getByRole('heading', { name: 'Incident lifecycle' }),
+  ).toBeVisible()
+  await expect(page.getByText('Payout backlog cleared')).toBeVisible()
   await context.clearCookies()
   await page.getByRole('link', { name: 'Service catalog' }).click()
   await expect(
