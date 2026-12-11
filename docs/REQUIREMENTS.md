@@ -29,25 +29,25 @@ One engineering team shares a queue. An administrator maintains a small service 
 
 ## Delivery matrix
 
-The test IDs refer to the original [test catalog](TESTING.md#test-catalog). The evidence column reflects the local release baseline and documentation package.
+The test IDs refer to the original [test catalog](TESTING.md#test-catalog). The December 11 local QA ledger and December 12 [hosted verification](ROADMAP.md#hosted-verification--december-12-2026) record the environments for each result.
 
 | ID | Requirement | Evidence or outstanding work |
 | --- | --- | --- |
 | R01 | MERN workspaces and routing | The built React app runs on Express against MongoDB. The demo reloads a persisted report. T01, T08. |
 | R02 | Authentication and authorization | HTTP and browser checks cover both roles, logout, expiry and engineer denial on catalog writes. T02, T05. |
 | R03 | Service management | The catalog API enforces a unique key and a conditional versioned update. Browser coverage includes admin creation and editing. T05, T08. |
-| R04 | Report, edit and assign | The browser journey creates and assigns a report. HTTP tests cover identical retries and conflicting reuse. T03, T04, T08. |
+| R04 | Report, edit and assign | Local browser checks and a hosted reviewer session verified unassigned creation followed by engineer assignment. HTTP tests cover identical retries and conflicting reuse. T03, T04, T08. |
 | R05 | Four severity levels | The seed includes Critical, High, Medium and Low. The API maps severity to rank for Critical-first ordering. T06. |
-| R06 | Lifecycle | Unit checks exercise all 25 state pairs. The browser journey records recovery through all four forward transitions. T03, T08. |
-| R07 | Audit history | Transaction tests check a single winning event and rollback. The recording reloads six persisted events. T04, T08. |
+| R06 | Lifecycle | Unit checks exercise all 25 state pairs. The local browser journey and hosted reviewer check exercised all four forward transitions. T03, T08. |
+| R07 | Audit history | Transaction tests check a single winning event and rollback. The recording reloads six persisted events. The hosted check verified the reviewer on each revision and the recovery note after reload. T04, T08. |
 | R08 | Queue | Browser and API checks cover word search, combined filters, paging and navigation history. T06, T08. |
-| R09 | Dashboard | The seed regression checks exact status and active-severity buckets and the 40-minute mean. The browser journey checks the resolved count after recovery. T07, T08. |
+| R09 | Dashboard | The seed regression checks exact status and active-severity buckets and the 40-minute mean. The hosted check matched counts, severity buckets and mean duration to the recovery timestamps. T07, T08. |
 | R10 | Responsive and accessible UI | Keyboard navigation, focus, errors and narrow layouts have browser evidence. Screen-reader use remains unverified. T08. |
 | R11 | Synthetic data | The repeatable seed provisions both roles, two services and all five states through the domain commands. T09. |
 | R12 | Security | Session, origin, CSRF, validation, cookie and production configuration checks appear in the release ledger. T01, T02, T05, T10. |
-| R13 | MongoDB | Replica-set integration covers document persistence, reads of joined records, race retries and rollback. Atlas is optional and unverified. T04, T09. |
+| R13 | MongoDB | Replica-set integration covers document persistence, reads of joined records, race retries and rollback. The deployed app persisted the hosted incident and its audit trail in Atlas M0. T04, T09. |
 | R14 | Automated tests | Release QA recorded 19 backend, 10 Chromium, 3 Firefox and 3 WebKit passing cases. T02–T09. |
-| R15 | Engineering quality | Local lint, format, build and both dependency audits passed during release QA. Final clean checkout and hosted CI remain open. T01, T10. |
-| R16 | CodeZero | All five real extension activities include original prompts, decisions and independent checks in the [evidence log](CODEZERO-LOG.md). |
-| R17 | Repository and documentation | [Setup, screenshots and design](../README.md) and the [recorded demo](DEMO.md) are prepared locally. Public delivery needs authorization. T10. |
+| R15 | Engineering quality | Local lint, format, build and both dependency audits passed during release QA. The December 11 clean checkout passed at `489fc1a`. Hosted CI passed on the deployed application baseline `b845282`. T01, T10. |
+| R16 | CodeZero | The [evidence log](CODEZERO-LOG.md) records all five extension reviews. Standalone Codex assisted development and testing. Claude assisted deployment. |
+| R17 | Repository and documentation | The [public repository](https://github.com/princejsps12-ux/IncidentOps) includes setup, screenshots, design and the [recorded demo](DEMO.md). The reviewer app is live on Render. T10. |
 | R18 | Independent understanding | The [walkthrough](DEMO.md) traces resolution and explains the losing edit. Candidate presentation and submission remain open. |

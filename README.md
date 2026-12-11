@@ -8,7 +8,9 @@ IncidentOps gives an on-call team a shared answer to three questions during a se
 
 [https://incidentops-5yrq.onrender.com](https://incidentops-5yrq.onrender.com)
 
-Hosted on Render (Free tier) with MongoDB Atlas (M0). The free instance spins down after inactivity, so the first request after a quiet period can take up to a minute. Accounts are provisioned directly in the database; there is no public sign-up, and no credentials are published in this repository.
+Hosted on Render (Free tier) with MongoDB Atlas (M0). The free instance spins down after inactivity, so the first request after a quiet period can take up to a minute. The candidate provides reviewer access privately. The hosted workspace has a reviewer and an eligible synthetic engineer.
+
+On December 12, 2026, a fresh reviewer session reported a synthetic incident, assigned the engineer and advanced it from Open through Resolved over HTTPS. Reloading the detail page showed the recovery note and six attributed events. At that point the dashboard showed one active incident and one resolved incident. [Hosted verification and CI evidence](docs/ROADMAP.md#hosted-verification--december-12-2026)
 
 ## Screenshots
 
@@ -125,7 +127,7 @@ npm run test:browser -- --browser=webkit --grep 'dashboard renders|queue recover
 
 ## Five Frigga CodeZero activities
 
-All five reviews took place in the Frigga CodeZero VS Code extension. The independent checks below establish what happened when each suggestion reached the design or implementation.
+The candidate used standalone Codex for application development and testing. All five assessment reviews took place in the Frigga CodeZero VS Code extension with the Codex provider. Claude assisted with production deployment. The independent checks below establish what happened when each suggestion reached the design or implementation.
 
 | Activity | Extension contribution | Independent verification |
 | --- | --- | --- |
@@ -141,4 +143,4 @@ All five reviews took place in the Frigga CodeZero VS Code extension. The indepe
 
 The application serves one trusted team. Resolution is terminal, search is word-based and analytics cover all time. Supporting reopened incidents would require deciding how a second recovery period contributes to the mean. Multiple server instances would need shared rate limiting.
 
-Actual Safari and screen-reader use remain unverified. The local replica set covers MongoDB acceptance. Hosted operation, including Atlas if chosen, needs its own validation. [Assessment matrix](docs/REQUIREMENTS.md) · [Release handoff](docs/ROADMAP.md)
+Actual Safari and screen-reader use remain unverified. The December 11 local replica-set checks and the December 12 Render and Atlas checks are recorded separately. [Assessment matrix](docs/REQUIREMENTS.md) · [Release handoff](docs/ROADMAP.md)
