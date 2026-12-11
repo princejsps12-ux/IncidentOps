@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, History, Pencil } from 'lucide-react'
 import { api, useRead } from './api.js'
 import {
   Heading,
+  FieldError,
   Notice,
   Pending,
   Pager,
@@ -22,38 +23,56 @@ function fields(d) {
     severity: d?.severity || 'medium',
   }
 }
-export function IncidentForm({ initial, onDone, onCancel }) {
-  const nav = useNavigate(),
-    services = useRead('/services'),
-    people = useRead('/users/assignees')
-  const [draft, set] = useState(() => fields(initial)),
+const validationMessages = {
+  title: 'Enter a title with 5–120 characters.',
+  description: 'Enter a description with 10–4,000 characters.',
+  serviceId: 'Select a service from the catalog.',
+  assigneeId: 'Select an available engineer.',
+  severity: 'Select one of the listed severity levels.',
+}
+function IncidentForm({ initial, services, people, onDone, onCancel }) {
+  const nav = useNavigate()
+  const editHeading = useRef(null)
+  useEffect(() => {
+    editHeading.current?.focus()
+  }, [])
+  const [original] = useState(() => fields(initial)),
+    [draft, set] = useState(original),
     [reportKey] = useState(() => crypto.randomUUID()),
     [latest, update] = useState(null),
     [error, fail] = useState(''),
+    [invalid, setInvalid] = useState({}),
     [busy, lock] = useState(false)
+  const invalidField = (k) => 'incident-error-' + k
   const props = (k) => ({
     value: draft[k],
-    onChange: (e) => set({ ...draft, [k]: e.target.value }),
+    disabled: busy,
+    'aria-invalid': invalid[k] ? true : undefined,
+    'aria-describedby': invalid[k] ? invalidField(k) : undefined,
+    onChange: (e) => {
+      set({ ...draft, [k]: e.target.value })
+      if (invalid[k]) setInvalid({ ...invalid, [k]: false })
+    },
   })
   async function submit(e) {
     e.preventDefault()
+    if (busy) return
+    setInvalid({})
     lock(true)
     fail('')
     try {
       const payload = { ...draft, assigneeId: draft.assigneeId || null }
       if (initial) {
         const edits = Object.fromEntries(
-          Object.entries(payload).filter(
-            ([k]) => draft[k] !== fields(initial)[k],
-          ),
+          Object.entries(payload).filter(([k]) => draft[k] !== original[k]),
         )
         if (!Object.keys(edits).length)
           throw Error('Change at least one field.')
-        await api('/incidents/' + initial.id, 'PATCH', {
+        const { data } = await api('/incidents/' + initial.id, 'PATCH', {
           ...edits,
           expectedVersion: (latest || initial).version,
         })
-        onDone()
+        onDone(data)
       } else {
         const r = await api('/incidents', 'POST', { ...payload, reportKey })
         nav('/incidents/' + r.data.id, {
@@ -67,35 +86,69 @@ export function IncidentForm({ initial, onDone, onCancel }) {
         } catch (err) {
           fail(err.message)
         }
-      } else fail(e.message)
+      } else {
+        const invalidFields = { ...e.fields }
+        if (e.code === 'INVALID_SERVICE') invalidFields.serviceId = true
+        if (e.code === 'INVALID_ASSIGNEE' || e.code === 'ASSIGNEE_REQUIRED')
+          invalidFields.assigneeId = true
+        setInvalid(invalidFields)
+        fail(
+          Object.keys(invalidFields).some((key) => validationMessages[key])
+            ? 'Check the highlighted fields and try again.'
+            : e.code === 'NO_CHANGE'
+              ? 'These values are already saved. Change a field or cancel.'
+              : e.message,
+        )
+      }
     } finally {
       lock(false)
     }
   }
-  const form = (
-    <form className="panel form" onSubmit={submit}>
-      <h2>{initial ? 'Edit incident' : 'Incident details'}</h2>
+  const issue = (k) => (
+    <FieldError id={invalidField(k)}>
+      {invalid[k] && validationMessages[k]}
+    </FieldError>
+  )
+  return (
+    <form className="panel form" onSubmit={submit} aria-busy={busy}>
+      <h2
+        tabIndex={initial ? -1 : undefined}
+        ref={initial ? editHeading : undefined}
+      >
+        {initial ? 'Edit incident' : 'Incident details'}
+      </h2>
       {latest && (
-        <div role="alert" className="notice bad">
+        <Notice error focus={latest.version}>
           <strong>Another change was saved. Your draft is preserved.</strong>
           <p>
-            Latest revision {latest.version} · {cap(latest.status)} ·{' '}
-            {latest.title}
+            {latest.status === 'resolved'
+              ? 'This incident is now read-only.'
+              : 'Review the latest saved values before reapplying your changes.'}
           </p>
-          <p>
-            {latest.description} · {latest.service.name} ·{' '}
-            {cap(latest.severity)} ·{' '}
-            {latest.assignee?.displayName || 'Unassigned'}
-          </p>
-          {latest.status === 'resolved'
-            ? 'This incident is now read-only.'
-            : 'Review the current values before reapplying your changes.'}
-        </div>
+          <dl className="conflict-values">
+            <dt>Revision {latest.version}</dt>
+            <dd>{cap(latest.status)}</dd>
+            <dt>Title</dt>
+            <dd>{latest.title}</dd>
+            <dt>Description</dt>
+            <dd className="prose">{latest.description}</dd>
+            <dt>Service</dt>
+            <dd>{latest.service.name}</dd>
+            <dt>Severity</dt>
+            <dd>{cap(latest.severity)}</dd>
+            <dt>Assignee</dt>
+            <dd>{latest.assignee?.displayName || 'Unassigned'}</dd>
+          </dl>
+        </Notice>
       )}
+      <Notice error focus>
+        {error}
+      </Notice>
       <label>
         Incident title
         <input required minLength={5} maxLength={120} {...props('title')} />
       </label>
+      {issue('title')}
       <label>
         Description
         <textarea
@@ -105,33 +158,44 @@ export function IncidentForm({ initial, onDone, onCancel }) {
           {...props('description')}
         />
       </label>
+      {issue('description')}
       <div className="pair">
-        <label>
-          Service
-          <select required {...props('serviceId')}>
-            <option value="">Select a service</option>
-            {services.data?.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Severity
-          <select {...props('severity')}>
-            {levels.map((s) => (
-              <option key={s} value={s}>
-                {cap(s)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="field">
+          <label>
+            Service
+            <select
+              required
+              {...props('serviceId')}
+              disabled={busy || !services.data}
+            >
+              <option value="">Select a service</option>
+              {services.data?.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {issue('serviceId')}
+        </div>
+        <div className="field">
+          <label>
+            Severity
+            <select {...props('severity')}>
+              {levels.map((s) => (
+                <option key={s} value={s}>
+                  {cap(s)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {issue('severity')}
+        </div>
       </div>
       <label>
         Assigned engineer
-        <select {...props('assigneeId')}>
-          {(!initial || initial.status === 'open') && (
+        <select {...props('assigneeId')} disabled={busy || !people.data}>
+          {(!initial || (latest || initial).status === 'open') && (
             <option value="">Unassigned</option>
           )}
           {people.data?.map((u) => (
@@ -141,7 +205,21 @@ export function IncidentForm({ initial, onDone, onCancel }) {
           ))}
         </select>
       </label>
-      <Notice error>{error || services.error || people.error}</Notice>
+      {issue('assigneeId')}
+      {!services.data && (
+        <Pending
+          error={services.error}
+          retry={services.retry}
+          label="Loading services…"
+        />
+      )}
+      {!people.data && (
+        <Pending
+          error={people.error}
+          retry={people.retry}
+          label="Loading engineers…"
+        />
+      )}
       <div className="actions">
         <button
           className="primary"
@@ -162,75 +240,104 @@ export function IncidentForm({ initial, onDone, onCancel }) {
         </button>
         <button
           type="button"
-          onClick={() => (initial ? onCancel() : nav('/incidents'))}
+          disabled={busy}
+          onClick={() => (initial ? onCancel(latest) : nav('/incidents'))}
         >
           Cancel
         </button>
       </div>
     </form>
   )
-  return initial ? (
-    form
-  ) : (
+}
+export function ReportIncident() {
+  const services = useRead('/services')
+  const people = useRead('/users/assignees')
+  return (
     <>
       <Link className="back" to="/incidents">
         <ArrowLeft size={15} /> Incident queue
       </Link>
       <Heading
         title="Report incident"
-        subtitle="Record the impact and assign an engineer to investigate."
+        subtitle="Describe the impact, identify the affected service and set a severity."
       />
-      {form}
+      <IncidentForm services={services} people={people} />
     </>
   )
 }
-export function Detail() {
+export function Detail({ reported }) {
   const { id } = useParams(),
-    [rev, reload] = useState(0),
+    [historyRevision, reloadHistory] = useState(0),
     [page, setPage] = useState(1),
     [editing, edit] = useState(false),
     [msg, say] = useState(''),
     [error, fail] = useState(''),
     [notes, setNotes] = useState({}),
     [staleTarget, setStaleTarget] = useState(null),
-    [busy, lock] = useState(false)
-  const doc = useRead('/incidents/' + id, rev),
+    [busy, lock] = useState(false),
+    [confirmed, setConfirmed] = useState(null)
+  const editButton = useRef(null)
+  const doc = useRead('/incidents/' + id),
     history = useRead(
       '/incidents/' + id + '/activity?pageSize=10&page=' + page,
-      rev,
+      historyRevision,
     ),
     people = useRead('/users/assignees'),
     services = useRead('/services')
-  const d = doc.data
-  if (!d) return <Pending error={doc.error} />
+  const d =
+    doc.data && (confirmed?.version > doc.data.version ? confirmed : doc.data)
+  if (!d)
+    return (
+      <>
+        <Link className="back" to="/incidents">
+          <ArrowLeft size={15} /> Incident queue
+        </Link>
+        <Pending
+          error={
+            doc.code === 'NOT_FOUND'
+              ? 'This incident could not be found.'
+              : doc.error
+          }
+          retry={doc.code === 'NOT_FOUND' ? undefined : doc.retry}
+          label="Loading incident…"
+        />
+      </>
+    )
   const next = states[states.indexOf(d.status) + 1]
   const note = notes[next] || ''
-  function refresh() {
-    reload((v) => v + 1)
+  function refreshActivity() {
+    reloadHistory((v) => v + 1)
     setPage(1)
   }
   async function advance(e) {
     e.preventDefault()
+    if (busy) return
+    if (next !== 'investigating' && !note.trim()) {
+      fail('Enter a note with the evidence for this status change.')
+      return
+    }
     lock(true)
     fail('')
     say('')
     try {
-      await api('/incidents/' + id + '/transitions', 'POST', {
+      const { data } = await api('/incidents/' + id + '/transitions', 'POST', {
         expectedVersion: d.version,
         to: next,
         ...(note.trim() ? { note: note.trim() } : {}),
       })
       setNotes({})
       setStaleTarget(null)
+      setConfirmed(data)
       say('Status updated.')
-      refresh()
+      refreshActivity()
     } catch (e) {
       if (e.code === 'STALE_VERSION') {
         setStaleTarget(next)
         fail(
           'The incident changed. Review its latest status before submitting again.',
         )
-        refresh()
+        doc.retry()
+        refreshActivity()
       } else fail(e.message)
     } finally {
       lock(false)
@@ -255,15 +362,19 @@ export function Detail() {
         action={
           !editing &&
           next && (
-            <button onClick={() => edit(true)}>
+            <button ref={editButton} disabled={busy} onClick={() => edit(true)}>
               <Pencil size={15} />
               Edit incident
             </button>
           )
         }
       />
-      <Notice>{msg}</Notice>
-      <Notice error>{error}</Notice>
+      <Notice success focus={Boolean(msg)}>
+        {msg || reported}
+      </Notice>
+      <Notice error focus>
+        {error}
+      </Notice>
       {staleTarget && staleTarget !== next && notes[staleTarget] && (
         <p className="notice prose">
           Previous draft for {cap(staleTarget)}: {notes[staleTarget]}
@@ -272,14 +383,21 @@ export function Detail() {
       {editing ? (
         <IncidentForm
           initial={d}
-          onDone={() => {
+          services={services}
+          people={people}
+          onDone={(data) => {
+            setConfirmed(data)
             edit(false)
             say('Incident updated.')
-            refresh()
+            refreshActivity()
           }}
-          onCancel={() => {
+          onCancel={(latest) => {
             edit(false)
-            refresh()
+            if (latest) {
+              setConfirmed(latest)
+              refreshActivity()
+            }
+            requestAnimationFrame(() => editButton.current?.focus())
           }}
         />
       ) : (
@@ -308,13 +426,18 @@ export function Detail() {
               </dl>
             </section>
             {next && (
-              <form className="panel form" onSubmit={advance}>
+              <form className="panel form" onSubmit={advance} aria-busy={busy}>
                 <h2>Advance investigation</h2>
                 {!d.assignee ? (
-                  <p>
-                    Assign an engineer using Edit incident to begin
-                    investigating.
-                  </p>
+                  <div className="assignment-prompt">
+                    <p>
+                      Assign an engineer before moving this incident to
+                      Investigating.
+                    </p>
+                    <button type="button" onClick={() => edit(true)}>
+                      Assign engineer
+                    </button>
+                  </div>
                 ) : (
                   <>
                     <label>
@@ -324,6 +447,8 @@ export function Detail() {
                       {next === 'investigating' ? ' (optional)' : ''}
                       <textarea
                         maxLength={1000}
+                        disabled={busy}
+                        aria-describedby="transition-help"
                         required={next !== 'investigating'}
                         value={note}
                         onChange={(e) =>
@@ -331,8 +456,22 @@ export function Detail() {
                         }
                       />
                     </label>
+                    <p id="transition-help" className="field-help">
+                      {
+                        {
+                          investigating:
+                            'Add initial context for the assigned engineer.',
+                          identified: 'Record the suspected cause.',
+                          monitoring:
+                            'Describe the mitigation and what you are monitoring.',
+                          resolved:
+                            'Record the evidence that the service has recovered.',
+                        }[next]
+                      }
+                    </p>
                     <button className="primary" disabled={busy}>
-                      Move to {cap(next)} <ArrowRight size={15} />
+                      {busy ? 'Updating status…' : 'Move to ' + cap(next)}{' '}
+                      <ArrowRight size={15} />
                     </button>
                   </>
                 )}
@@ -344,12 +483,16 @@ export function Detail() {
               <History size={18} /> Activity timeline
             </h2>
             {!history.data ? (
-              <Pending error={history.error} />
+              <Pending
+                error={history.error}
+                retry={history.retry}
+                label="Loading activity…"
+              />
             ) : (
               <>
                 <ol className="timeline">
                   {history.data.map((e) => (
-                    <li key={e.version}>
+                    <li key={e.version} className={'event-' + e.kind}>
                       <strong>
                         {e.kind === 'created'
                           ? 'Incident reported'
@@ -358,9 +501,10 @@ export function Detail() {
                             : 'Moved to ' + cap(e.changes.status.after)}
                       </strong>
                       <small>
-                        {e.actor.displayName} · {stamp(e.at)}
+                        {e.actor.displayName} ·{' '}
+                        <time dateTime={e.at}>{stamp(e.at)}</time>
                       </small>
-                      {e.note && <p>{e.note}</p>}
+                      {e.note && <p className="event-note">{e.note}</p>}
                       {e.kind === 'edited' &&
                         Object.entries(e.changes).map(([k, v]) => (
                           <p key={k}>

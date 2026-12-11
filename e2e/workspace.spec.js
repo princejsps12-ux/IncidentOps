@@ -47,7 +47,7 @@ async function login(page, admin = false) {
     page.getByRole('heading', { name: 'Operations overview' }),
   ).toBeVisible()
 }
-test('dashboard renders seeded data on desktop and mobile', async ({
+test('dashboard renders seeded data at three widths and mobile navigation works by keyboard', async ({
   page,
 }, testInfo) => {
   const errors = []
@@ -58,8 +58,19 @@ test('dashboard renders seeded data on desktop and mobile', async ({
     '4',
   )
   await page.evaluate(() => document.fonts.ready)
+  await page.setViewportSize({ width: 1440, height: 1080 })
   await page.screenshot({
     path: testInfo.outputPath('overview-desktop.png'),
+    fullPage: true,
+  })
+  await page.setViewportSize({ width: 820, height: 1200 })
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy()
+  await page.screenshot({
+    path: testInfo.outputPath('overview-tablet.png'),
     fullPage: true,
   })
   await page.setViewportSize({ width: 390, height: 844 })
@@ -72,12 +83,121 @@ test('dashboard renders seeded data on desktop and mobile', async ({
     path: testInfo.outputPath('overview-mobile.png'),
     fullPage: true,
   })
-  await page.getByLabel('Open navigation').click()
-  await page.getByRole('link', { name: 'Incident queue', exact: true }).click()
+  const menu = page.getByRole('button', { name: 'Open navigation' })
+  await page.getByRole('link', { name: 'Skip navigation' }).press('Tab')
+  await expect(menu).toBeFocused()
+  await expect(menu).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Enter')
+  const dialog = page.getByRole('dialog', { name: 'Workspace navigation' })
+  await expect(
+    dialog.getByRole('button', { name: 'Close navigation' }),
+  ).toBeFocused()
+  await dialog.getByRole('button', { name: 'Sign out' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(dialog.getByRole('link', { name: 'IncidentOps' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+  await page.keyboard.press('Enter')
+  await dialog
+    .getByRole('link', { name: 'Incident queue', exact: true })
+    .focus()
+  await page.keyboard.press('Enter')
   await expect(
     page.getByRole('heading', { name: 'Incident queue' }),
   ).toBeVisible()
+  await expect(page.getByRole('main')).toBeFocused()
+  await expect(page.locator('tbody tr')).toHaveCount(5)
+  await page.evaluate(() => document.activeElement.blur())
+  await page.screenshot({
+    path: testInfo.outputPath('queue-mobile.png'),
+    fullPage: true,
+  })
+  await page.getByRole('link', { name: 'Transfer retries elevated' }).click()
+  await expect(page.locator('.timeline li')).toHaveCount(3)
+  await page.screenshot({
+    path: testInfo.outputPath('incident-mobile.png'),
+    fullPage: true,
+  })
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.screenshot({
+    path: testInfo.outputPath('incident-desktop.png'),
+    fullPage: true,
+  })
   expect(errors).toEqual([])
+})
+test('queue recovers a failed read and incident validation identifies the field', async ({
+  page,
+}) => {
+  await login(page)
+  const waiting = Promise.withResolvers()
+  const queued = '**/api/v1/incidents?pageSize=5'
+  await page.route(queued, async (route) => {
+    await waiting.promise
+    await route.abort()
+  })
+  try {
+    await page
+      .getByRole('link', { name: 'Incident queue', exact: true })
+      .click()
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Loading incidents' }),
+    ).toBeVisible()
+  } finally {
+    waiting.resolve()
+  }
+  await expect(page.getByRole('alert')).toContainText('Check your connection')
+  await page.unroute(queued)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(
+    page.getByRole('table', { name: 'Incident queue' }),
+  ).toBeVisible()
+  await page.getByLabel('Search incidents').fill('nonexistentterm')
+  await page.getByLabel('Search incidents').press('Enter')
+  await expect(page.getByText('No incidents match your filters')).toBeVisible()
+  await page.getByRole('button', { name: 'Clear filters' }).click()
+  await expect(page.locator('tbody tr')).toHaveCount(5)
+  await page.getByRole('link', { name: 'Report incident' }).click()
+  const title = page.getByLabel('Incident title')
+  await title.fill(' A   ')
+  await page.getByLabel('Description').fill('Synthetic incident validation.')
+  await page
+    .getByRole('combobox', { name: 'Service', exact: true })
+    .selectOption({ label: 'Payout worker' })
+  await page.getByRole('button', { name: 'Create incident' }).click()
+  await expect(page.getByRole('alert')).toBeFocused()
+  await expect(title).toHaveAttribute('aria-invalid', 'true')
+  await expect(title).toHaveAccessibleDescription(
+    'Enter a title with 5–120 characters.',
+  )
+  await expect(title).toHaveValue(' A   ')
+})
+test('the detail editor reuses lookup data and a confirmed save refreshes activity only', async ({
+  page,
+}) => {
+  await login(page)
+  const gets = []
+  page.on('request', (request) => {
+    if (request.method() === 'GET') gets.push(new URL(request.url()).pathname)
+  })
+  await page.getByRole('link', { name: 'Login latency increased' }).click()
+  await expect(page.locator('.timeline li')).toHaveCount(2)
+  await page.getByRole('button', { name: 'Edit incident' }).click()
+  await expect(page.getByLabel('Assigned engineer')).toBeEnabled()
+  await page
+    .getByLabel('Description')
+    .fill('Synthetic latency follow-up for the request check.')
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(
+    page.getByText('Incident updated.', { exact: true }),
+  ).toBeVisible()
+  await expect(page.locator('.timeline li')).toHaveCount(3)
+  for (const path of [
+    '/api/v1/services',
+    '/api/v1/users/assignees',
+    new URL(page.url()).pathname.replace('/incidents', '/api/v1/incidents'),
+  ]) {
+    expect(gets.filter((entry) => entry === path)).toHaveLength(1)
+  }
 })
 test('admin catalog and engineer report, assignment, conflict recovery, lifecycle and logout', async ({
   page,

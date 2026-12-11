@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   BrowserRouter,
@@ -25,8 +25,13 @@ import './style.css'
 import { api } from './api.js'
 import { Brand, Notice, Pending, cap } from './ui.jsx'
 import { Dashboard, Queue } from './Overview.jsx'
-import { Detail, IncidentForm } from './Incidents.jsx'
+import { Detail, ReportIncident } from './Incidents.jsx'
 import { Services } from './Services.jsx'
+const dateFormat = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+})
 function Login({ onAuth, message }) {
   const [error, fail] = useState(''),
     [busy, lock] = useState(false)
@@ -47,27 +52,16 @@ function Login({ onAuth, message }) {
     <div className="login">
       <section className="login-art">
         <Brand />
-        <div className="signal" aria-hidden="true">
-          {Array.from({ length: 24 }, (_, i) => (
-            <i
-              key={i}
-              style={{
-                height: 15 + Math.sin(i * 0.64) ** 2 * 110 + i * 3 + 'px',
-              }}
-            />
-          ))}
-        </div>
-        <div>
-          <span>OPERATIONS CONSOLE</span>
-          <h1>
-            Incident response
-            <br />
-            workspace.
-          </h1>
+        <div className="login-intro">
+          <p>Incident response workspace</p>
+          <small>
+            Report incidents, coordinate investigations and record service
+            recovery.
+          </small>
         </div>
       </section>
       <main>
-        <form onSubmit={submit} className="form">
+        <form onSubmit={submit} className="panel form" aria-busy={busy}>
           <h1>Sign in</h1>
           <p>Use your IncidentOps workspace account.</p>
           <Notice>{message}</Notice>
@@ -84,7 +78,9 @@ function Login({ onAuth, message }) {
               required
             />
           </label>
-          <Notice error>{error}</Notice>
+          <Notice error focus>
+            {error}
+          </Notice>
           <button className="primary" disabled={busy}>
             {busy ? 'Signing in…' : 'Sign in'}
             <ArrowRight size={16} />
@@ -99,11 +95,21 @@ function App() {
     [error, fail] = useState(''),
     [message, say] = useState(''),
     [menu, toggle] = useState(false),
+    [signingOut, setSigningOut] = useState(false),
+    [logoutError, setLogoutError] = useState(''),
     [attempt, retry] = useState(0)
   const { pathname, state } = useLocation()
+  const lastPath = useRef(pathname)
+  const main = useRef(null)
+  const menuButton = useRef(null)
+  const closeButton = useRef(null)
   const applySession = useEffectEvent((nextUser, recovered) => {
     const changedAccount = user && nextUser && user.id !== nextUser.id
     setUser(nextUser)
+    if (!nextUser || changedAccount) {
+      toggle(false)
+      setLogoutError('')
+    }
     fail('')
     if (changedAccount) say('Account changed. Previous drafts were cleared.')
     else if (recovered)
@@ -136,17 +142,52 @@ function App() {
     }
   }, [attempt])
   useEffect(() => {
-    toggle(false)
+    if (lastPath.current === pathname) return
+    if (menu) {
+      toggle(false)
+      return
+    }
+    lastPath.current = pathname
+    main.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
-  }, [pathname])
+  }, [pathname, menu])
+  useEffect(() => {
+    if (!menu) return
+    closeButton.current?.focus()
+    const desktop = window.matchMedia('(min-width: 901px)')
+    const reset = () => {
+      if (desktop.matches) {
+        toggle(false)
+        requestAnimationFrame(() =>
+          main.current?.focus({ preventScroll: true }),
+        )
+      }
+    }
+    desktop.addEventListener('change', reset)
+    return () => desktop.removeEventListener('change', reset)
+  }, [menu])
+  function closeMenu(moveToContent = false) {
+    toggle(false)
+    requestAnimationFrame(() => {
+      if (moveToContent) {
+        main.current?.focus({ preventScroll: true })
+        window.scrollTo(0, 0)
+      } else menuButton.current?.focus()
+    })
+  }
   async function logout() {
+    setSigningOut(true)
+    setLogoutError('')
     try {
       await api('/auth/logout', 'POST')
+      toggle(false)
       setUser(undefined)
       say('Signed out.')
       retry((v) => v + 1)
     } catch (e) {
-      fail(e.message)
+      setLogoutError(e.message)
+    } finally {
+      setSigningOut(false)
     }
   }
   if (error)
@@ -159,7 +200,7 @@ function App() {
   if (user === undefined)
     return (
       <div className="startup">
-        <Pending />
+        <Pending label="Connecting to IncidentOps…" />
       </div>
     )
   if (!user)
@@ -183,35 +224,81 @@ function App() {
   ]
   const here =
     pathname === '/services'
-      ? 'Service catalog'
-      : pathname.startsWith('/incidents')
-        ? 'Incident queue'
-        : 'Overview'
+      ? links[2][2]
+      : pathname === '/incidents/new'
+        ? 'Report incident'
+        : pathname.startsWith('/incidents')
+          ? 'Incident queue'
+          : 'Overview'
   return (
-    <div className="workspace" key={user.id}>
-      <a className="skip" href="#main">
+    <div
+      className={'workspace' + (menu ? ' navigation-open' : '')}
+      key={user.id}
+    >
+      <a className="skip" href="#main" inert={menu}>
         Skip navigation
       </a>
-      <aside className={menu ? 'visible' : ''}>
-        <Link className="brand-link" to="/">
+      <aside
+        id="workspace-navigation"
+        className={menu ? 'visible' : ''}
+        role={menu ? 'dialog' : undefined}
+        aria-modal={menu || undefined}
+        aria-label={menu ? 'Workspace navigation' : undefined}
+        onKeyDown={(event) => {
+          if (!menu) return
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            closeMenu()
+          } else if (event.key === 'Tab') {
+            const controls = event.currentTarget.querySelectorAll(
+              'a[href], button:not(:disabled)',
+            )
+            const first = controls[0]
+            const last = controls[controls.length - 1]
+            if (
+              (event.shiftKey && event.target === first) ||
+              (!event.shiftKey && event.target === last)
+            ) {
+              event.preventDefault()
+              const target = event.shiftKey ? last : first
+              target.focus()
+            }
+          }
+        }}
+      >
+        <Link
+          className="brand-link"
+          to="/"
+          onClick={() => {
+            if (menu) closeMenu(true)
+          }}
+        >
           <Brand />
         </Link>
         <button
           className="mobile close"
           aria-label="Close navigation"
-          onClick={() => toggle(false)}
+          ref={closeButton}
+          onClick={() => closeMenu()}
         >
           <X />
         </button>
-        <div className="side-label">WORKSPACE</div>
-        <nav>
+        <nav aria-label="Workspace">
           {links.map(([url, Icon, label]) => (
-            <NavLink end={url === '/'} key={url} to={url}>
+            <NavLink
+              end={url === '/'}
+              key={url}
+              to={url}
+              onClick={() => {
+                if (menu) closeMenu(true)
+              }}
+            >
               <Icon size={18} />
               {label}
             </NavLink>
           ))}
         </nav>
+        {menu && <Notice error>{logoutError}</Notice>}
         <div className="account">
           <div className="avatar">
             {user.displayName
@@ -225,23 +312,27 @@ function App() {
               {user.role === 'admin' ? 'Administrator' : cap(user.role)}
             </small>
           </div>
-          <button aria-label="Sign out" onClick={logout}>
+          <button
+            aria-label="Sign out"
+            title="Sign out"
+            disabled={signingOut}
+            onClick={logout}
+          >
             <LogOut size={17} />
           </button>
         </div>
       </aside>
       {menu && (
-        <button
-          className="scrim"
-          aria-label="Dismiss navigation"
-          onClick={() => toggle(false)}
-        />
+        <div className="scrim" aria-hidden="true" onClick={() => closeMenu()} />
       )}
-      <div className="surface">
+      <div className="surface" inert={menu}>
         <div className="topbar">
           <button
             className="mobile"
             aria-label="Open navigation"
+            aria-controls="workspace-navigation"
+            aria-expanded={menu}
+            ref={menuButton}
             onClick={() => toggle(true)}
           >
             <Menu size={19} />
@@ -252,21 +343,20 @@ function App() {
           <b>{here}</b>
           <time>
             <CalendarDays size={15} />
-            {new Intl.DateTimeFormat(undefined, {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-            }).format(new Date())}
+            {dateFormat.format(new Date())}
           </time>
         </div>
-        <main id="main">
-          <Notice>{message || state?.message}</Notice>
+        <main id="main" ref={main} tabIndex={-1}>
+          {!menu && <Notice error>{logoutError}</Notice>}
+          <Notice>{message}</Notice>
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/incidents" element={<Queue />} />
-            <Route path="/incidents/new" element={<IncidentForm />} />
-            <Route path="/incidents/:id" element={<Detail key={pathname} />} />
+            <Route path="/incidents/new" element={<ReportIncident />} />
+            <Route
+              path="/incidents/:id"
+              element={<Detail key={pathname} reported={state?.message} />}
+            />
             <Route
               path="/services"
               element={<Services admin={user.role === 'admin'} />}

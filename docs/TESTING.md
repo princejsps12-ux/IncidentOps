@@ -87,3 +87,15 @@ Verified against the pinned local MongoDB replica set. `npm test` passed 17 test
 `npm run test:browser` passed 8 Chromium tests against Express serving the production build with an isolated MongoDB database. New cases verified account-switch draft disposal, transition note isolation after a stale response, controls during a delayed service save, and browser history plus queue filters. Existing cases covered both roles, report-to-resolution, persisted audit and metrics, logout, and same-account token rotation. Desktop and mobile viewport checks also passed. Browser snapshots now go into Playwright's test output directory.
 
 The Vite preview served both synthetic roles through the restarted Express backend. Verified sign-in, dashboard loading, role-specific catalog access and logout. `npm run lint`, `npm run format:check`, and `npm run build` passed. Vite emitted the existing dependency module-directive notices. Chromium and the local replica set were the runtime scope of this checkpoint.
+
+## UI polish checkpoint · December 11, 2026
+
+On Node 24.22.0 and npm 11.19.1, `npm test` passed 17 backend tests and `npm run test:browser` passed 10 Chromium tests, with zero failures or skips. Playwright ran against Express serving the production build and the local MongoDB replica set with a disposable seeded database. `npm run lint`, `npm run format:check`, `npm run build`, and `git diff --check` passed. Vite emitted the existing dependency module-directive notices.
+
+The browser suite verified both roles, session expiry and recovery, catalog changes, reporting and assignment, every forward status transition, stale edits, timeline persistence and metric updates. It also exercised keyboard drawer navigation and focus return, a delayed and failed queue read followed by retry, filter clearing, and focused validation feedback linked to an invalid input. Representative text pairs for primary actions, navigation, badges and notices measured at least 5.86:1. The input border on white measured 3.18:1 and the focus ring against the workspace background measured 4.03:1.
+
+At baseline, Chromium screenshots showed the clipped sidebar brand at 820 px and crowded mobile header. The refreshed [screenshots](../README.md#screenshots) show the same synthetic fixtures at 1440 px, 820 px and 390 px. To reproduce, build and run `npm run test:browser -- --grep 'dashboard renders'`. Playwright writes the captures to `test-results`.
+
+The detail editor now shares its page's service and assignee lists and uses the confirmed write response as the displayed incident revision. The activity list still refreshes from the API. The browser request check observed one GET each for the service list, assignee list and incident detail across opening and saving the editor. If another session saves a newer revision in the meantime, the version check still triggers a fresh read for conflict review.
+
+Firefox, Safari and assistive-technology testing remain open. CodeZero activity 5 is reserved for release QA.

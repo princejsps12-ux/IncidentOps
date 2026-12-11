@@ -14,6 +14,7 @@ import {
   states,
   levels,
   Rows,
+  Empty,
   Heading,
   Pager,
   Pending,
@@ -23,6 +24,7 @@ export function Dashboard() {
   const stats = useRead('/analytics/summary'),
     recent = useRead('/incidents?pageSize=5')
   const d = stats.data
+  const total = d ? d.activeCount + d.resolvedCount : 0
   return (
     <>
       <Heading
@@ -31,7 +33,11 @@ export function Dashboard() {
         action={<ReportLink />}
       />
       {!d ? (
-        <Pending error={stats.error} />
+        <Pending
+          error={stats.error}
+          retry={stats.retry}
+          label="Loading incident metrics…"
+        />
       ) : (
         <>
           <div className="metrics">
@@ -40,13 +46,13 @@ export function Dashboard() {
                 Activity,
                 'Active incidents',
                 d.activeCount,
-                'Across open investigations',
+                'Across all active statuses',
               ],
               [
                 TriangleAlert,
                 'Critical incidents',
                 d.activeBySeverity.critical,
-                'Highest priority · active',
+                'Active incidents only',
               ],
               [
                 CheckCheck,
@@ -56,20 +62,21 @@ export function Dashboard() {
               ],
               [
                 Clock3,
-                'Mean resolution',
+                'Mean time to resolve',
                 d.meanResolutionMinutes === null
                   ? '—'
                   : Number(d.meanResolutionMinutes.toFixed(1)),
-                'Across ' +
-                  d.resolvedCount +
-                  ' resolved incident' +
-                  (d.resolvedCount === 1 ? '' : 's'),
+                d.resolvedCount
+                  ? 'From report to resolution'
+                  : 'No resolved incidents yet',
               ],
             ].map(([Icon, label, n, sub], i) => (
               <article className={'metric metric-' + i} key={label}>
                 <div>
                   <span>{label}</span>
-                  <Icon size={17} />
+                  <span className="metric-icon">
+                    <Icon size={17} />
+                  </span>
                 </div>
                 <strong>
                   {n}
@@ -82,19 +89,17 @@ export function Dashboard() {
           <div className="charts">
             <section className="panel">
               <h2>Incident lifecycle</h2>
-              <p>Incidents by current status</p>
+              <p>Share of all incidents by current status</p>
               <div className="bars">
                 {states.map((s) => (
                   <Link key={s} to={'/incidents?status=' + s}>
                     <span>{cap(s)}</span>
-                    <i>
+                    <i aria-hidden="true">
                       <b
                         className={'fill ' + s}
                         style={{
                           width:
-                            (100 * d.byStatus[s]) /
-                              Math.max(1, ...Object.values(d.byStatus)) +
-                            '%',
+                            (100 * d.byStatus[s]) / Math.max(1, total) + '%',
                         }}
                       />
                     </i>
@@ -110,7 +115,7 @@ export function Dashboard() {
                 <strong>{d.activeCount}</strong>
                 <span>active incidents</span>
               </div>
-              <div className="stack">
+              <div className="stack" aria-hidden="true">
                 {levels.map(
                   (s) =>
                     d.activeBySeverity[s] > 0 && (
@@ -142,10 +147,18 @@ export function Dashboard() {
             View queue <ArrowRight size={15} />
           </Link>
         </div>
-        {recent.data ? (
-          <Rows rows={recent.data} />
+        {!recent.data ? (
+          <Pending
+            error={recent.error}
+            retry={recent.retry}
+            label="Loading recent incidents…"
+          />
+        ) : recent.data.length ? (
+          <Rows rows={recent.data} label="Recent incidents" />
         ) : (
-          <Pending error={recent.error} />
+          <Empty title="No incidents reported yet">
+            <p>New reports will appear here.</p>
+          </Empty>
         )}
       </section>
     </>
@@ -171,7 +184,7 @@ export function Queue() {
   const result = useRead('/incidents?' + query)
   function update(key, value) {
     const n = new URLSearchParams(params)
-    if (key !== 'q') {
+    if (key !== 'q' && key !== 'page') {
       const term = search.trim()
       if (term) n.set('q', term)
       else n.delete('q')
@@ -180,6 +193,13 @@ export function Queue() {
     else n.delete(key)
     if (key !== 'page') n.delete('page')
     set(n)
+  }
+  const hasFilters = Boolean(
+    search || [...params.keys()].some((key) => key !== 'page'),
+  )
+  function clear() {
+    setDraft({ appliedSearch, text: '' })
+    set(new URLSearchParams())
   }
   const filters = [
     ['status', 'Status', states.map((s) => [s, cap(s)])],
@@ -218,23 +238,35 @@ export function Queue() {
               update('q', search.trim())
             }}
           >
-            <Search size={17} />
-            <input
-              aria-label="Search incidents"
-              maxLength={80}
-              value={search}
-              onChange={(event) =>
-                setDraft({ appliedSearch, text: event.target.value })
-              }
-              placeholder="Search incidents by keyword"
-            />
+            <div className="search-field">
+              <Search size={17} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search incidents"
+                maxLength={80}
+                value={search}
+                onChange={(event) =>
+                  setDraft({ appliedSearch, text: event.target.value })
+                }
+                placeholder="Search by keyword"
+              />
+            </div>
             <button>Search</button>
+            {hasFilters && (
+              <button className="text-button" type="button" onClick={clear}>
+                Clear filters
+              </button>
+            )}
           </form>
           <div className="filter-row">
             {filters.map(([k, label, values]) => (
               <label key={k}>
                 {label}
                 <select
+                  disabled={
+                    (k === 'serviceId' && !services.data) ||
+                    (k === 'assigneeId' && !people.data)
+                  }
                   value={params.get(k) || (k === 'sort' ? 'updated_desc' : '')}
                   onChange={(e) => update(k, e.target.value)}
                 >
@@ -248,17 +280,56 @@ export function Queue() {
               </label>
             ))}
           </div>
+          {services.error && (
+            <Pending
+              error="Service filters could not load."
+              retry={services.retry}
+            />
+          )}
+          {people.error && (
+            <Pending
+              error="Assignee filters could not load."
+              retry={people.retry}
+            />
+          )}
         </div>
         {result.data ? (
           <>
-            <Rows rows={result.data} />
-            <Pager
-              meta={result.meta}
-              change={(p) => update('page', String(p))}
-            />
+            {result.data.length ? (
+              <>
+                <Rows rows={result.data} label="Incident queue" />
+                <Pager
+                  meta={result.meta}
+                  change={(p) => update('page', String(p))}
+                />
+              </>
+            ) : result.meta.total ? (
+              <Empty title="No incidents on this page">
+                <button onClick={() => update('page', '')}>
+                  Go to first page
+                </button>
+              </Empty>
+            ) : hasFilters ? (
+              <Empty title="No incidents match your filters">
+                <p>Try a different keyword or clear your filters.</p>
+              </Empty>
+            ) : (
+              <Empty title="No incidents reported yet">
+                <p>New reports will appear here.</p>
+              </Empty>
+            )}
           </>
         ) : (
-          <Pending error={result.error} />
+          <Pending
+            error={
+              result.code === 'INVALID_INPUT' &&
+              /[^\p{L}\p{N} ]/u.test(appliedSearch)
+                ? 'Use letters, numbers and spaces when searching incidents.'
+                : result.error
+            }
+            retry={result.code === 'INVALID_INPUT' ? undefined : result.retry}
+            label="Loading incidents…"
+          />
         )}
       </section>
     </>

@@ -14,7 +14,9 @@ Use Node 24, npm 11 and Docker with Compose. From the repository root:
 
 ## Screenshots
 
-[Desktop overview](docs/screenshots/overview-desktop.png) · [Mobile overview](docs/screenshots/overview-mobile.png)
+- Overview · [Desktop](docs/screenshots/overview-desktop.png) · [Tablet](docs/screenshots/overview-tablet.png) · [Mobile](docs/screenshots/overview-mobile.png)
+- Incident detail · [Desktop](docs/screenshots/incident-desktop.png) · [Mobile](docs/screenshots/incident-mobile.png)
+- Incident queue · [Mobile](docs/screenshots/queue-mobile.png)
 
 ## Session configuration
 

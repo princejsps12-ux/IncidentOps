@@ -10,15 +10,22 @@ export async function api(path, method = 'GET', body, signal) {
         ? {}
         : { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((error) => {
+    if (signal?.aborted) throw error
+    throw new Error(
+      'Could not reach IncidentOps. Check your connection and try again.',
+    )
   })
   if (response.status === 204) {
     return null
   }
-  const result = await response.json()
+  const result = await response.json().catch(() => {
+    throw new Error('IncidentOps returned an unexpected response. Try again.')
+  })
   if (!response.ok) {
     const error = Object.assign(
       new Error(result.error?.message || 'Request failed'),
-      { code: result.error?.code },
+      { code: result.error?.code, fields: result.error?.fields },
     )
     if (
       (response.status === 401 && path !== '/auth/login') ||
@@ -32,14 +39,25 @@ export async function api(path, method = 'GET', body, signal) {
 }
 export function useRead(path, revision = 0) {
   const [state, set] = useState({})
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const ctrl = new AbortController()
     api(path, 'GET', undefined, ctrl.signal)
-      .then((result) => set({ path, revision, ...result }))
+      .then((result) => {
+        if (!ctrl.signal.aborted) set({ path, revision, attempt, ...result })
+      })
       .catch((e) => {
-        if (!ctrl.signal.aborted) set({ path, revision, error: e.message })
+        if (!ctrl.signal.aborted)
+          set({ path, revision, attempt, error: e.message, code: e.code })
       })
     return () => ctrl.abort()
-  }, [path, revision])
-  return state.path === path && state.revision === revision ? state : {}
+  }, [path, revision, attempt])
+  const current =
+    state.path === path &&
+    state.revision === revision &&
+    state.attempt === attempt
+  return {
+    ...(current ? state : {}),
+    retry: () => setAttempt((value) => value + 1),
+  }
 }
