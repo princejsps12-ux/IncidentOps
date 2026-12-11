@@ -52,6 +52,7 @@ export function application({
   origin,
   production = false,
   trustedProxyIp,
+  trustRenderProxy = false,
   clientDir,
   afterRead,
   bootstrapMax = 60,
@@ -78,6 +79,9 @@ export function application({
   if (trustedProxyIp) {
     if (!isIP(trustedProxyIp)) throw Error('Expected one proxy IP address')
     app.set('trust proxy', trustedProxyIp)
+  } else if (production && trustRenderProxy) {
+    // Render Free accepts inbound traffic only through its managed ingress.
+    app.set('trust proxy', 1)
   }
   app.set('query parser', 'simple')
   app.disable('x-powered-by')

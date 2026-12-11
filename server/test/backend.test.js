@@ -379,24 +379,33 @@ test('secure cookies require TLS from the configured proxy peer', async () => {
       () => application({ secret, origin: invalid, production: true }),
       /Invalid server configuration/,
     )
-  const bootstrap = (trustedProxyIp) =>
+  const bootstrap = (proxyOptions, protocol = 'https') =>
     request(
       application({
         secret,
         origin: 'https://ops.example',
         production: true,
-        trustedProxyIp,
+        ...proxyOptions,
       }),
     )
       .get(prefix + '/auth/session')
-      .set('X-Forwarded-Proto', 'https')
-  const { headers } = await bootstrap('127.0.0.1')
+      .set('X-Forwarded-Proto', protocol)
+  const { headers } = await bootstrap({ trustedProxyIp: '127.0.0.1' })
   assert.match(headers['content-security-policy'], /upgrade-insecure-requests/)
   const flags = headers['set-cookie'][0].split('; ').slice(1)
   for (const flag of ['Secure', 'HttpOnly', 'SameSite=Lax', 'Path=/'])
     assert.ok(flags.includes(flag))
   for (const peer of [undefined, '192.0.2.1'])
-    assert.equal((await bootstrap(peer)).headers['set-cookie'], undefined)
+    assert.equal(
+      (await bootstrap({ trustedProxyIp: peer })).headers['set-cookie'],
+      undefined,
+    )
+  const render = { trustRenderProxy: true }
+  assert.match((await bootstrap(render)).headers['set-cookie'][0], /; Secure/)
+  assert.equal(
+    (await bootstrap(render, 'http')).headers['set-cookie'],
+    undefined,
+  )
   assert.throws(() =>
     application({ secret, origin, trustedProxyIp: '0.0.0.0/0' }),
   )
