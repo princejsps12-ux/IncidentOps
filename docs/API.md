@@ -59,7 +59,9 @@ Each nonempty success has `data`. Each failure has `error.code`, a safe human-re
 
 All mutations require the session-bound `X-CSRF-Token` header and the expected browser origin. Accept JSON for mutations carrying a body. An empty logout body is valid. Protected routes authenticate before resource lookup. Unknown query keys and raw client-provided Mongo filters are rejected. The UI prompts for login on 401, offers a fresh read on stale writes, and displays retry guidance for transient errors.
 
-For example, an engineer viewing Monitoring at version 4 can submit a transition to Resolved with a recovery note and `expectedVersion: 4`. If another engineer already changed version 4, the response is 409 with `STALE_VERSION`. The second engineer sees the new incident and can review the original draft. The rejected request creates zero activity entries. When resolution wins, the version-5 response follows commit. A competing version-4 edit gets `STALE_VERSION` even though version 5 is terminal. Refreshing the detail preserves the losing draft for inspection.
+For example, an engineer viewing Monitoring at version 4 can submit a transition to Resolved with a recovery note and `expectedVersion: 4`. If another engineer already changed version 4, the response is 409 with `STALE_VERSION`. The second engineer sees the new incident and can review the original draft. The rejected request creates zero activity entries. A transition note remains tied to its chosen target. When a conflict changes the next target, the new note starts empty. When resolution wins, the version-5 response follows commit. A competing version-4 edit gets `STALE_VERSION` even though version 5 is terminal. Refreshing the detail preserves the losing draft for inspection.
+
+Create, edit and transition prepare response detail using the write session. A failed reference read aborts the incident and event before commit.
 
 ## Implemented response shapes
 

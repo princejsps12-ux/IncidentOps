@@ -2,7 +2,7 @@
 
 ## Current checkpoint
 
-The frontend checkpoint includes local React, Express and MongoDB integration. Stop after initial functional and viewport verification. Three CodeZero sessions remain reserved for integration and release QA. Use the installed Frigga CodeZero VS Code extension (`frigga.code0`) for the five development activities in [the evidence log](docs/CODEZERO-LOG.md). A standalone Codex session can prepare questions and verify results. Only an interaction through the extension counts as CodeZero evidence. Claude Code is excluded from application development.
+The full-stack integration checkpoint is verified locally. The next phase is dedicated UI/UX polishing. CodeZero activity 5 remains reserved for release QA. Use the installed Frigga CodeZero VS Code extension (`frigga.code0`) for the five development activities in [the evidence log](docs/CODEZERO-LOG.md). A standalone Codex session can prepare questions and verify results. Only an interaction through the extension counts as CodeZero evidence. Claude Code is excluded from application development.
 
 ## Implementation rules
 

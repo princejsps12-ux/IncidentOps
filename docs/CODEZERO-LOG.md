@@ -1,6 +1,6 @@
 # Frigga CodeZero evidence log
 
-**Completed extension activities: 2 of 5.**
+**Completed extension activities: 4 of 5.**
 
 ## Activity 1 · architecture review · December 10, 2026, approximately 3:41–3:43 PM IST
 
@@ -29,12 +29,38 @@ CodeZero probed the initial helper. It identified an unknown source state wrappi
 
 Accepted the explicit edge map and time guards in `server/src/lifecycle.js`. Strict request validation in `inputs.js` precedes transactional revision checks in `incidents.js`. Verification in `server/test/backend.test.js` exercises all 25 state pairs, corrupt state and malformed inputs, rollback, and both winning orders. A real database write conflict caused the driver to repeat the callback, producing reads of revisions 4 then 5 and a single winner event. The independently executed `npm test` run passed all ten tests. The extension reviewed the helper before the HTTP implementation existed. Runtime evidence comes from the later independent tests.
 
+## Activity 3 · API and database integration · December 11, 2026 IST
+
+Submitted in a new IncidentOps VS Code chat through Frigga CodeZero 2.3.0 with the Codex provider and default GPT-6.2-Sol. The extension completed a read-only review of `aa44154`. It reported no edits or test runs.
+
+> Activity 3: Review IncidentOps API and MongoDB integration at aa44154. Focus on frontend/backend contracts, persistence and transaction boundaries, session integration, stale-version recovery, and missing integration tests. Return up to three concrete defects or coverage gaps with file references, an explanation, and a minimal defensive fix. Read-only review. Skip .env, credentials, and unrelated files. Use static inspection only.
+
+| CodeZero contribution | Project decision and independent verification |
+| --- | --- |
+| Create and mutation responses loaded references after commit. A failed read could leave a persisted incident and audit event behind a failed response. | Accepted. `server/src/incidents.js` builds the detail with the write session before committing and `server/src/app.js` sends the result afterward. A forced reference read failure in `server/test/backend.test.js` checked rollback for create and transition against MongoDB. |
+| A stale Monitoring transition could leave its investigation note in the newly opened recovery field. | Accepted. `client/src/Incidents.jsx` keeps each note with its intended target and displays displaced text separately. A two-user Chromium test established that recovery starts empty and the rejected attempt adds no event. |
+| Clearing browser cookies tested a missing session and left the absolute server expiry check uncovered. | Accepted as a test gap. The backend test kept the same signed cookie and a readable MongoDB session row, expired the app deadline, and checked the 401 and anonymous bootstrap. |
+
+Commit `bc7655a` implements the changes. The browser test is in `e2e/workspace.spec.js` at `761b6b9`. Independently ran `npm test` (17 passed) and `npm run test:browser` (8 passed).
+
+## Activity 4 · React integration and debugging · December 11, 2026 IST
+
+Submitted separately in a new IncidentOps VS Code chat through Frigga CodeZero 2.3.0 with the Codex provider and default GPT-6.2-Sol. The extension completed a read-only review of `aa44154`. It reported no edits or test runs.
+
+> Activity 4: Review IncidentOps React integration at aa44154. Inspect api.js, main.jsx, Overview.jsx, Incidents.jsx, Services.jsx and relevant tests. Identify up to three concrete, user-visible issues from state/navigation, loading or error recovery, duplicate submissions, session refresh/CSRF, or narrow viewport workflows. Explain the causal sequence and a focused regression test for each. Read-only, static inspection only. Skip .env, credentials and unrelated files. No cosmetic redesign.
+
+| CodeZero contribution | Project decision and independent verification |
+| --- | --- |
+| A different account could inherit a report draft after the old tab refreshed its CSRF token. | Reproduced in Chromium. Accepted. `client/src/main.jsx` remounts the workspace for a different user and combines overlapping session refreshes. The two-tab regression verified the old draft clears. The existing same-account CSRF test still preserves the form and requires a deliberate retry. |
+| The response from a pending service save could close and discard a second service's editor. | Accepted. `client/src/Services.jsx` disables competing edit actions until the save finishes. A Chromium regression held a successful PATCH response, verified the other editor stayed disabled, then opened it after completion. |
+| Browser Back restored queue results while the search field held stale text that a subsequent filter could reapply. | Accepted. `client/src/Overview.jsx` restores the URL query on history navigation and preserves text entered during a pending search. A two-search regression checked the input, result rows and status filter after Back. |
+
+Commit `761b6b9` contains the UI fixes and `e2e/workspace.spec.js` regressions. Independently ran `npm run test:browser` (8 passed), `npm run lint`, `npm run format:check` and `npm run build`. Both synthetic roles also passed live sign-in, catalog permissions and logout through Vite.
+
 ## Remaining checkpoints
 
 | Activity | When to use the extension | Material to review and independently verify |
 | --- | --- | --- |
-| 3. API and MongoDB | After the first transactional write path exists | Ask CodeZero to review a real create/edit/event path and its indexes. Exercise rollback, duplicate report and concurrent stale writes on a replica set. |
-| 4. Frontend integration | When the React flow can call the API | Give CodeZero a reproducible UI behavior or a concrete integration review, such as stale-draft recovery or session expiry. Re-run the browser flow and record the result. |
 | 5. Testing and defects | Before the release candidate | Share an actual failing check, coverage gap or concrete untested boundary. Review its contribution, add or refine the relevant test, and run it. |
 
 ## Record each completed interaction
